@@ -1,6 +1,7 @@
 import 'package:app_hub/app_hub.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_planbook/app/app_router.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_planbook/root/task/model/root_task_tab.dart';
 import 'package:flutter_planbook/root/task/view/root_task_drawer.dart';
 import 'package:flutter_planbook/root/task/view/root_task_month_title_view.dart';
 import 'package:flutter_planbook/root/task/view/root_task_week_title_view.dart';
+import 'package:flutter_planbook/root/task/view/task_view_share_card.dart';
 import 'package:flutter_planbook/task/month/bloc/task_month_bloc.dart';
 import 'package:flutter_planbook/task/today/bloc/task_today_bloc.dart';
 import 'package:flutter_planbook/task/week/bloc/task_week_bloc.dart';
@@ -130,6 +132,77 @@ class _RootTaskPage extends StatefulWidget {
 
 class _RootTaskPageState extends State<_RootTaskPage> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey _taskViewKey = GlobalKey();
+  final GlobalKey _menuButtonKey = GlobalKey();
+  bool _isSharing = false;
+
+  Future<void> _shareView(RootTaskTab tab) async {
+    if (!mounted || _isSharing) return;
+    _isSharing = true;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || context.tabsRouter.activeIndex != tab.index) return;
+
+      final boundary = _taskViewKey.currentContext?.findRenderObject();
+      final menuButton = _menuButtonKey.currentContext?.findRenderObject();
+      if (boundary is! RenderRepaintBoundary ||
+          !boundary.hasSize ||
+          boundary.size.isEmpty ||
+          menuButton is! RenderBox ||
+          !menuButton.hasSize) {
+        throw StateError('任务视图还未绘制');
+      }
+
+      final origin = menuButton.localToGlobal(Offset.zero) & menuButton.size;
+      final (title, date) = _shareTitle(tab);
+      final png = await renderTaskViewShareCard(
+        boundary: boundary,
+        title: title,
+        theme: Theme.of(context),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      );
+      if (!mounted || context.tabsRouter.activeIndex != tab.index) return;
+
+      await shareTaskViewCard(
+        png: png,
+        name: 'planbook-${tab.name}-${date.format(pattern: 'yyyy-MM-dd')}.png',
+        title: title,
+        origin: origin,
+      );
+    } on Object catch (error, stackTrace) {
+      debugPrint('任务视图分享失败：$error\n$stackTrace');
+      if (mounted) {
+        await EasyLoading.showError(context.l10n.taskViewShareFailed);
+      }
+    } finally {
+      _isSharing = false;
+    }
+  }
+
+  (String, Jiffy) _shareTitle(RootTaskTab tab) {
+    final dates = MaterialLocalizations.of(context);
+    switch (tab) {
+      case RootTaskTab.day:
+        final date = context.read<TaskTodayBloc>().state.date;
+        return (dates.formatFullDate(date.dateTime), date);
+      case RootTaskTab.week:
+        final days = context.read<TaskWeekBloc>().state.weekDays;
+        final start = days.first;
+        final end = days.last;
+        return (
+          '${dates.formatCompactDate(start.dateTime)} – '
+              '${dates.formatCompactDate(end.dateTime)}',
+          start,
+        );
+      case RootTaskTab.month:
+        final date = context.read<TaskMonthBloc>().state.date;
+        return (dates.formatMonthYear(date.dateTime), date);
+      case RootTaskTab.inbox:
+      case RootTaskTab.overdue:
+        throw StateError('此任务视图没有日期');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -229,6 +302,31 @@ class _RootTaskPageState extends State<_RootTaskPage> {
                 ],
                 if (tab == RootTaskTab.inbox || tab == RootTaskTab.overdue)
                   const PullDownMenuDivider.large(),
+                if (tab == RootTaskTab.month ||
+                    (tab == RootTaskTab.day &&
+                        bloc.state.dayViewType ==
+                            RootTaskViewType.timeBlock)) ...[
+                  PullDownMenuTitle(title: Text(context.l10n.taskColor)),
+                  PullDownMenuItem.selectable(
+                    icon: FontAwesomeIcons.tableCellsLarge.data,
+                    iconColor: theme.colorScheme.primary,
+                    title: context.l10n.quadrant,
+                    selected: !bloc.state.useTagColors,
+                    onTap: () => bloc.add(
+                      const RootTaskColorChanged(useTagColors: false),
+                    ),
+                  ),
+                  PullDownMenuItem.selectable(
+                    icon: FontAwesomeIcons.tags.data,
+                    iconColor: theme.colorScheme.primary,
+                    title: context.l10n.tag,
+                    selected: bloc.state.useTagColors,
+                    onTap: () => bloc.add(
+                      const RootTaskColorChanged(useTagColors: true),
+                    ),
+                  ),
+                  const PullDownMenuDivider.large(),
+                ],
                 PullDownMenuTitle(title: Text(context.l10n.showAndHide)),
                 if (tab != RootTaskTab.overdue)
                   PullDownMenuItem(
@@ -280,6 +378,15 @@ class _RootTaskPageState extends State<_RootTaskPage> {
                     ),
                   ),
                 const PullDownMenuDivider.large(),
+                if (tab == RootTaskTab.day ||
+                    tab == RootTaskTab.week ||
+                    tab == RootTaskTab.month)
+                  PullDownMenuItem(
+                    icon: CupertinoIcons.share,
+                    iconColor: theme.colorScheme.primary,
+                    title: context.l10n.share,
+                    onTap: _isSharing ? null : () => _shareView(tab),
+                  ),
                 PullDownMenuItem(
                   icon: FontAwesomeIcons.arrowsRotate.data,
                   iconColor: theme.colorScheme.primary,
@@ -293,6 +400,7 @@ class _RootTaskPageState extends State<_RootTaskPage> {
               ];
             },
             buttonBuilder: (context, showMenu) => CupertinoButton(
+              key: _menuButtonKey,
               padding: EdgeInsets.zero,
               minimumSize: const Size.square(kMinInteractiveDimension),
               onPressed: showMenu,
@@ -301,7 +409,7 @@ class _RootTaskPageState extends State<_RootTaskPage> {
           ),
         ],
       ),
-      body: widget.child,
+      body: RepaintBoundary(key: _taskViewKey, child: widget.child),
     );
   }
 

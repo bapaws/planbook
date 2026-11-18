@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
-import 'package:flutter_planbook/core/model/task_priority_x.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/root/task/model/root_task_tab.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
@@ -90,6 +89,9 @@ class TaskMonthCell extends StatelessWidget {
                     BlocSelector<TaskListBloc, TaskListState, List<TaskEntity>>(
                       selector: (state) => state.tasks,
                       builder: (context, tasks) {
+                        final useTagColors = context.select(
+                          (RootTaskBloc bloc) => bloc.state.useTagColors,
+                        );
                         final screenSize = MediaQuery.of(context).size;
                         final isLargeScreen =
                             math.min(screenSize.height, screenSize.width) > 600;
@@ -104,7 +106,12 @@ class TaskMonthCell extends StatelessWidget {
                             final task = tasks[index];
                             return TaskDraggable(
                               task: task,
-                              feedbackBuilder: _buildDragFeedback,
+                              feedbackBuilder: (context, task) =>
+                                  _buildDragFeedback(
+                                    context,
+                                    task,
+                                    useTagColors: useTagColors,
+                                  ),
                               onDragCompleted: (task) {
                                 context.read<TaskListBloc>().add(
                                   TaskListTaskDragCompleted(task: task),
@@ -114,9 +121,7 @@ class TaskMonthCell extends StatelessWidget {
                                 task: task,
                                 height: height,
                                 fontSize: fontSize,
-                                colorScheme: task.priority.getColorScheme(
-                                  context,
-                                ),
+                                useTagColors: useTagColors,
                               ),
                             );
                           },
@@ -131,7 +136,11 @@ class TaskMonthCell extends StatelessWidget {
     );
   }
 
-  Widget _buildDragFeedback(BuildContext context, TaskEntity task) {
+  Widget _buildDragFeedback(
+    BuildContext context,
+    TaskEntity task, {
+    required bool useTagColors,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Material(
       elevation: 4,
@@ -143,7 +152,14 @@ class TaskMonthCell extends StatelessWidget {
           SizedBox(
             width: MediaQuery.of(context).size.width / 2,
             height: 28,
-            child: TaskListTile.week(task: task),
+            child: useTagColors && task.tags.isNotEmpty
+                ? TaskMonthListTile(
+                    task: task,
+                    height: 28,
+                    fontSize: 16,
+                    useTagColors: true,
+                  )
+                : TaskListTile.week(task: task),
           ),
           const Positioned(
             top: -8,

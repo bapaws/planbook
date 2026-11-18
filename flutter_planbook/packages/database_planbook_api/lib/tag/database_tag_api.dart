@@ -368,7 +368,11 @@ class DatabaseTagApi {
               tt.deletedAt.isNull() &
               tt.linkedTagId.isNull(),
         )
-        ..orderBy([(tt) => OrderingTerm.asc(tt.createdAt.datetime)]));
+        ..orderBy([
+          (tt) => OrderingTerm.asc(tt.createdAt.datetime),
+          // 同批添加的标签时间相同，按关联的插入顺序读取。
+          (tt) => OrderingTerm.asc(tt.rowId),
+        ]));
       // 多读一条仅用于发现超限；不向上返回截断的关联集合。
       if (preparationBudget != null) {
         query.limit(preparationBudget.remainingLinks + 1);

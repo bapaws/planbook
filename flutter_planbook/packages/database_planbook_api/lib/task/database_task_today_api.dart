@@ -760,14 +760,13 @@ class DatabaseTaskTodayApi extends DatabaseTaskApi {
             OrderingTerm.asc(db.tasks.priority),
           ]);
 
-    // 合并两个查询的 Stream
-    return CombineLatestStream.list<List<TypedResult>>([
+    // 标签配色变更不会更新任务或关联表，需要重新组装现有任务的标签。
+    return CombineLatestStream.combine3(
       recurringTasksQuery.watch(),
       nonRecurringTasksQuery.watch(),
-    ]).asyncMap((List<List<TypedResult>> results) async {
-      final rows = [...results[0], ...results[1]];
-      return buildTaskEntities(rows);
-    });
+      db.tableUpdates(TableUpdateQuery.onTable(db.tags)).startWith(const {}),
+      (recurring, nonRecurring, _) => [...recurring, ...nonRecurring],
+    ).asyncMap(buildTaskEntities);
   }
 }
 

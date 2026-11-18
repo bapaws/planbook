@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/bloc/app_bloc.dart';
+import 'package:flutter_planbook/app/model/app_color_schemes.dart';
 import 'package:flutter_planbook/app/model/app_seed_colors.dart';
 import 'package:flutter_planbook/app/purchases/bloc/app_purchases_bloc.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
@@ -21,8 +22,11 @@ import 'package:flutter_planbook/task/list/view/task_drag_target.dart';
 import 'package:flutter_planbook/task/month/bloc/task_month_bloc.dart';
 import 'package:flutter_planbook/task/month/view/task_month_calendar_view.dart';
 import 'package:flutter_planbook/task/month/view/task_month_cell.dart';
+import 'package:flutter_planbook/task/month/view/task_month_list_tile.dart';
 import 'package:flutter_planbook/task/month/view/task_month_page.dart';
 import 'package:flutter_planbook/task/service/task_action_service.dart';
+import 'package:flutter_planbook/task/time_block/model/task_time_block_layout_item.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_item.dart';
 import 'package:flutter_planbook/task/today/bloc/task_today_bloc.dart';
 import 'package:flutter_planbook/task/today/view/task_focus_view.dart';
 import 'package:flutter_planbook/task/week/bloc/task_week_bloc.dart';
@@ -35,6 +39,7 @@ import 'package:flutter_planbook/task/week/view/task_week_list_day_tasks.dart';
 import 'package:flutter_planbook/task/week/view/task_week_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:planbook_api/database/color_scheme_converter.dart' as stored;
 import 'package:planbook_core/planbook_core.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
@@ -308,6 +313,117 @@ void main() {
     registerFallbackValue(
       PeriodNoteTarget(date: _date, type: NoteType.monthlyFocus),
     );
+  });
+
+  testWidgets('月视图和时间块共用配色，取第一个标签且不重查任务', (
+    tester,
+  ) async {
+    final h = _Harness();
+    addTearDown(h.close);
+    final firstScheme = ColorScheme.fromSeed(seedColor: Colors.purple);
+    final secondScheme = ColorScheme.fromSeed(seedColor: Colors.orange);
+    final tasks = [
+      _task('多个标签').copyWith(
+        tags: [
+          for (final (id, scheme) in [
+            ('first', firstScheme),
+            ('second', secondScheme),
+          ])
+            TagEntity(
+              tag: Tag(
+                id: id,
+                name: id,
+                order: 0,
+                level: 0,
+                createdAt: _date,
+                lightColorScheme: stored.ColorScheme.fromColorScheme(scheme),
+              ),
+            ),
+        ],
+      ),
+      _task('无标签'),
+    ];
+    h.taskStreamForDay = (day) =>
+        Stream.value(day.isSame(_date, unit: Unit.day) ? tasks : const []);
+    await tester.pumpWidget(
+      h.wrap(
+        Row(
+          children: [
+            const Expanded(child: TaskMonthPage()),
+            SizedBox(
+              width: 180,
+              height: 120,
+              child: Stack(
+                children: [
+                  for (final (index, task) in tasks.indexed)
+                    TaskTimeBlockItem(
+                      item: TaskTimeBlockLayoutItem(
+                        task: task,
+                        top: index * 60.0,
+                        height: 60,
+                        startAt: _date.add(hours: index),
+                        endAt: _date.add(hours: index + 1),
+                        timeRangeLabel: '09:00 - 10:00',
+                      ),
+                      dayStart: _date,
+                      parentWidth: 180,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    Finder taskTile(Type tileType, String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byType(tileType),
+    );
+
+    Color? backgroundOf(Type tileType, String title) {
+      final container = tester.widget<Container>(
+        find
+            .descendant(
+              of: taskTile(tileType, title),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (container.decoration! as BoxDecoration).color;
+    }
+
+    final quadrantColor = AppColorSchemes.lightGreenLight.primaryContainer;
+    const tileTypes = [TaskMonthListTile, TaskTimeBlockItem];
+    final requests = h.taskRequests;
+    for (final tileType in tileTypes) {
+      expect(backgroundOf(tileType, '多个标签'), quadrantColor);
+    }
+    h.rootStates.add(h.root.state.copyWith(useTagColors: true));
+    await _settle(tester);
+    for (final tileType in tileTypes) {
+      expect(backgroundOf(tileType, '多个标签'), firstScheme.primaryContainer);
+      expect(backgroundOf(tileType, '无标签'), quadrantColor);
+    }
+    final drag = tester.widget<LongPressDraggable<TaskEntity>>(
+      find.descendant(
+        of: taskTile(TaskTimeBlockItem, '多个标签'),
+        matching: find.byType(LongPressDraggable<TaskEntity>),
+      ),
+    );
+    final feedback = (drag.feedback as Material).child! as Container;
+    expect(
+      (feedback.decoration! as BoxDecoration).color,
+      firstScheme.primaryContainer,
+    );
+    h.rootStates.add(h.root.state.copyWith(useTagColors: false));
+    await _settle(tester);
+    for (final tileType in tileTypes) {
+      expect(backgroundOf(tileType, '多个标签'), quadrantColor);
+    }
+    expect(h.taskRequests, requests);
+    await tester.pumpWidget(const SizedBox());
   });
 
   for (final mode in TaskWeekViewMode.values) {

@@ -31,6 +31,9 @@ class RootTaskBloc extends HydratedBloc<RootTaskEvent, RootTaskState> {
     on<RootTaskDayViewTypeChanged>(_onDayViewTypeChanged);
     on<RootTaskWeekViewModeChanged>(_onWeekViewModeChanged);
     on<RootTaskWeekGridCellKindChanged>(_onWeekGridCellKindChanged);
+    on<RootTaskColorChanged>((event, emit) {
+      emit(state.copyWith(useTagColors: event.useTagColors));
+    });
     on<RootTaskShowCompletedChanged>(_onShowCompletedChanged);
     on<RootTaskSourcePanelVisibilityChanged>(
       _onSourcePanelVisibilityChanged,
@@ -68,6 +71,9 @@ class RootTaskBloc extends HydratedBloc<RootTaskEvent, RootTaskState> {
       weekGridCellKind: weekGridCellKindName == null
           ? TaskWeekGridCellKind.note
           : TaskWeekGridCellKind.values.byName(weekGridCellKindName),
+      useTagColors:
+          (json['useTagColors'] ?? json['useTagColorsInMonth']) as bool? ??
+          false,
       showCompleted: json['showCompleted'] as bool,
       showSourcePanel:
           dayViewType == RootTaskViewType.timeBlock || showSourcePanel,
@@ -95,6 +101,7 @@ class RootTaskBloc extends HydratedBloc<RootTaskEvent, RootTaskState> {
       'dayViewType': state.dayViewType.name,
       'weekViewMode': state.weekViewMode.name,
       'weekGridCellKind': state.weekGridCellKind.name,
+      'useTagColors': state.useTagColors,
       'showCompleted': state.showCompleted,
       'showSourcePanel': state.showSourcePanel,
       'tabFocusNoteTypes': jsonEncode(

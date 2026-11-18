@@ -125,6 +125,46 @@ void main() {
   });
   tearDown(() => db.close());
 
+  test('日期任务按关联插入顺序返回同批标签，并在标签配色修改后更新', () async {
+    await db.batch((b) {
+      for (final (tagId, linkId) in [
+        ('first', 'z-link'),
+        ('second', 'a-link'),
+      ]) {
+        b
+          ..insert(
+            db.tags,
+            TagsCompanion.insert(id: Value(tagId), name: tagId),
+          )
+          ..insert(
+            db.taskTags,
+            TaskTagsCompanion.insert(
+              id: Value(linkId),
+              taskId: 'tagged',
+              tagId: tagId,
+              userId: const Value('a'),
+              createdAt: Value(day.subtract(days: 1)),
+            ),
+          );
+      }
+    });
+    final tags = StreamIterator(
+      api
+          .getAllTodayTaskEntities(day: day, userId: 'a')
+          .map((tasks) => tasks.firstWhere((task) => task.id == 'tagged').tags)
+          .distinct((previous, current) => previous.first == current.first),
+    );
+    addTearDown(tags.cancel);
+    expect(await tags.moveNext(), isTrue);
+    expect(tags.current.map((tag) => tag.id), ['first', 'second', 'tag']);
+    final updated = tags.moveNext();
+    await (db.update(db.tags)..where((tag) => tag.id.equals('first'))).write(
+      const TagsCompanion(color: Value('#A000FF')),
+    );
+    expect(await updated.timeout(const Duration(seconds: 5)), isTrue);
+    expect(tags.current.first.color, '#A000FF');
+  });
+
   test('切换日期保持标签分组、完成状态、子任务和账号过滤', () async {
     final today = await api
         .getTaskEntities(date: day, tagId: 'tag', userId: 'a')

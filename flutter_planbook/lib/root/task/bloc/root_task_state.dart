@@ -12,6 +12,7 @@ final class RootTaskState extends Equatable {
     this.dayViewType = RootTaskViewType.list,
     this.weekViewMode = TaskWeekViewMode.grid,
     this.weekGridCellKind = TaskWeekGridCellKind.note,
+    this.useTagColors = false,
     this.showCompleted = true,
     this.showSourcePanel = true,
     this.selectedTagIds = const {},
@@ -35,6 +36,7 @@ final class RootTaskState extends Equatable {
 
   /// 八宫格第一格：笔记或侧栏数据源
   final TaskWeekGridCellKind weekGridCellKind;
+  final bool useTagColors;
   final bool showCompleted;
   final bool showSourcePanel;
 
@@ -60,6 +62,7 @@ final class RootTaskState extends Equatable {
     dayViewType,
     weekViewMode,
     weekGridCellKind,
+    useTagColors,
     showCompleted,
     showSourcePanel,
     selectedTagIds,
@@ -74,6 +77,7 @@ final class RootTaskState extends Equatable {
     RootTaskViewType? dayViewType,
     TaskWeekViewMode? weekViewMode,
     TaskWeekGridCellKind? weekGridCellKind,
+    bool? useTagColors,
     bool? showCompleted,
     bool? showSourcePanel,
     Set<String>? selectedTagIds,
@@ -87,6 +91,7 @@ final class RootTaskState extends Equatable {
       dayViewType: dayViewType ?? this.dayViewType,
       weekViewMode: weekViewMode ?? this.weekViewMode,
       weekGridCellKind: weekGridCellKind ?? this.weekGridCellKind,
+      useTagColors: useTagColors ?? this.useTagColors,
       showCompleted: showCompleted ?? this.showCompleted,
       showSourcePanel: showSourcePanel ?? this.showSourcePanel,
       selectedTagIds: selectedTagIds ?? this.selectedTagIds,

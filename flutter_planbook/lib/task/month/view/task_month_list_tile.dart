@@ -2,26 +2,19 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
+import 'package:flutter_planbook/core/model/task_entity_x.dart';
 import 'package:flutter_planbook/core/model/task_priority_x.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
-import 'package:flutter_planbook/task/list/view/task_list_tile.dart'
-    show TaskListTile;
 import 'package:flutter_planbook/task/service/task_action_service.dart';
 import 'package:planbook_api/entity/task_entity.dart';
 
-/// 统一的任务列表项组件
-///
-/// 提供三种预设样式：
-/// - [TaskListTile] - 默认样式，用于标准列表视图
-/// - [TaskListTile.priority] - 优先级视图样式，更紧凑
-/// - [TaskListTile.week] - 周视图样式，最紧凑
+/// 月视图的紧凑任务项。
 class TaskMonthListTile extends StatefulWidget {
-  /// 默认样式构造函数（标准列表视图）
   const TaskMonthListTile({
     required this.task,
     required this.height,
     required this.fontSize,
-    required this.colorScheme,
+    required this.useTagColors,
     this.isExpanded = false,
     super.key,
   });
@@ -29,7 +22,7 @@ class TaskMonthListTile extends StatefulWidget {
   final TaskEntity task;
   final double height;
   final double fontSize;
-  final ColorScheme colorScheme;
+  final bool useTagColors;
 
   final bool isExpanded;
 
@@ -83,6 +76,20 @@ class _TaskMonthListTileState extends State<TaskMonthListTile> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = _task.priority.getColorScheme(context);
+    final tagScheme = widget.useTagColors
+        ? _task.firstTagColorScheme(theme.brightness)
+        : null;
+    final backgroundColor =
+        tagScheme?.primaryContainer ?? colorScheme.primaryContainer;
+    final completedBackgroundColor = tagScheme == null
+        ? colorScheme.surfaceContainer
+        : Color.lerp(tagScheme.surfaceContainer, backgroundColor, 0.4);
+    final iconColor = _isCompleted
+        ? tagScheme?.outline ?? colorScheme.outline
+        : tagScheme?.primary ?? colorScheme.primary;
+    final titleColor = _isCompleted
+        ? tagScheme?.onSurfaceVariant ?? theme.colorScheme.outline
+        : tagScheme?.onPrimaryContainer ?? theme.colorScheme.onSurface;
 
     final isEmptyChildren = _task.children.isEmpty;
     return GestureDetector(
@@ -103,9 +110,7 @@ class _TaskMonthListTileState extends State<TaskMonthListTile> {
         ),
         height: widget.height,
         decoration: BoxDecoration(
-          color: _isCompleted
-              ? widget.colorScheme.surfaceContainer
-              : widget.colorScheme.primaryContainer,
+          color: _isCompleted ? completedBackgroundColor : backgroundColor,
           borderRadius: BorderRadius.circular(2),
         ),
         child: Row(
@@ -122,9 +127,7 @@ class _TaskMonthListTileState extends State<TaskMonthListTile> {
                           ? CupertinoIcons.checkmark_circle_fill
                           : CupertinoIcons.circle,
                       size: widget.fontSize,
-                      color: _isCompleted
-                          ? colorScheme.outline
-                          : colorScheme.primary,
+                      color: iconColor,
                     )
                   : AnimatedRotation(
                       turns: _isExpanded ? 0 : -0.25,
@@ -134,9 +137,7 @@ class _TaskMonthListTileState extends State<TaskMonthListTile> {
                             ? CupertinoIcons.chevron_down_circle_fill
                             : CupertinoIcons.chevron_down_circle,
                         size: widget.fontSize,
-                        color: _isCompleted
-                            ? colorScheme.outline
-                            : colorScheme.primary,
+                        color: iconColor,
                       ),
                     ),
             ),
@@ -145,9 +146,7 @@ class _TaskMonthListTileState extends State<TaskMonthListTile> {
                 duration: Durations.short2,
                 style: theme.textTheme.bodySmall!.copyWith(
                   fontSize: widget.fontSize,
-                  color: _isCompleted
-                      ? theme.colorScheme.outline
-                      : theme.colorScheme.onSurface,
+                  color: titleColor,
                 ),
                 child: Text(
                   _task.title,

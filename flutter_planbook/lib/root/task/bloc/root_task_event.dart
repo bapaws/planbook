@@ -53,6 +53,15 @@ final class RootTaskWeekViewModeChanged extends RootTaskEvent {
   List<Object?> get props => [weekViewMode];
 }
 
+final class RootTaskColorChanged extends RootTaskEvent {
+  const RootTaskColorChanged({required this.useTagColors});
+
+  final bool useTagColors;
+
+  @override
+  List<Object?> get props => [useTagColors];
+}
+
 final class RootTaskShowCompletedChanged extends RootTaskEvent {
   const RootTaskShowCompletedChanged({this.showCompleted});
 

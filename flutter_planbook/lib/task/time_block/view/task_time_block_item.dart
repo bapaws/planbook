@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
+import 'package:flutter_planbook/core/model/task_entity_x.dart';
 import 'package:flutter_planbook/core/model/task_priority_x.dart';
+import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_operation.dart';
 import 'package:flutter_planbook/task/service/task_action_service.dart';
@@ -93,8 +95,22 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = item.task.priority.getColorScheme(context);
     final theme = Theme.of(context);
+    final useTagColors = context.select(
+      (RootTaskBloc bloc) => bloc.state.useTagColors,
+    );
+    final priorityScheme = item.task.priority.getColorScheme(context);
+    final tagScheme = useTagColors
+        ? item.task.firstTagColorScheme(theme.brightness)
+        : null;
+    final colorScheme = tagScheme == null
+        ? priorityScheme
+        : priorityScheme.copyWith(
+            primary: tagScheme.primary,
+            primaryContainer: tagScheme.primaryContainer,
+            onPrimaryContainer: tagScheme.onPrimaryContainer,
+            outline: tagScheme.outline,
+          );
 
     final availableWidth = widget.parentWidth * item.widthFactor;
     final left = widget.parentWidth * (item.columnIndex / item.columnCount);
