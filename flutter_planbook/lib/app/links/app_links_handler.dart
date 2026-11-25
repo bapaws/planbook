@@ -165,6 +165,7 @@ class AppLinksHandler {
     final weekViewMode = switch (view) {
       'grid' => TaskWeekViewMode.grid,
       'list' => TaskWeekViewMode.list,
+      'timeBlock' => TaskWeekViewMode.timeBlock,
       _ => null,
     };
     WidgetDeepLink.openWeek(date: date, weekViewMode: weekViewMode);

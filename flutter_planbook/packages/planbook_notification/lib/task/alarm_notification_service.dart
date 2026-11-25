@@ -7,23 +7,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:jiffy/jiffy.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:planbook_repository/planbook_repository.dart';
-import 'package:planbook_repository/task/alarm_reservation_store.dart';
+import 'package:planbook_api/planbook_api.dart';
+import 'package:planbook_notification/task/alarm_reservation_store.dart';
+import 'package:planbook_notification/task/task_alarm_scheduler.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+const AndroidScheduleMode _androidScheduleMode =
+    AndroidScheduleMode.inexactAllowWhileIdle;
+
 /// 为任务的 [EventAlarm] 调度本地通知，在闹钟触发时提醒用户。
 ///
-/// 单例，通过 [AlarmNotificationService.instance] 或 `AlarmNotificationService()`
-/// 获取。插件采用延迟初始化：不在应用启动时初始化，仅在首次需要时（如用户点击
-/// 「提醒」或首次调度/取消闹钟）再初始化，避免未登录或首次启动就触发权限或插件逻辑。
+/// 通过 [AlarmNotificationService.instance] 获取单例。插件在首次请求权限、
+/// 调度或取消闹钟时初始化。
 ///
 /// 使用时机：
-/// - 创建任务后：在 [TasksRepository.create] 成功后调用 [scheduleForTask]
-/// - 更新任务后：先 [cancelForTask]，再 [scheduleForTask]
+/// - 保存任务后：调用 [scheduleForTask]
 /// - 删除任务后：调用 [cancelForTask]
-/// - 从 Supabase 同步任务后：在 [TasksRepository.syncTasks] 中调用 [scheduleForTask]
+/// - 启动、恢复前台或同步任务后：调用 [reconcileAll]
 class AlarmNotificationService implements TaskAlarmScheduler {
   AlarmNotificationService._();
 
@@ -243,6 +246,7 @@ class AlarmNotificationService implements TaskAlarmScheduler {
       tasks: tasks.map((task) => task.toJson()).toList(),
       now: DateTime.now().millisecondsSinceEpoch,
       zone: tz.local.name,
+      isAndroid: Platform.isAndroid,
     ),
     debugLabel: 'task-alarm-plans',
   );
@@ -315,7 +319,7 @@ class AlarmNotificationService implements TaskAlarmScheduler {
       tz.TZDateTime.from(date, tz.local),
       details,
       payload: plan.payload,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: _androidScheduleMode,
     );
   }
 }
@@ -324,6 +328,7 @@ typedef AlarmPlanInput = ({
   List<Map<String, dynamic>> tasks,
   int now,
   String zone,
+  bool isAndroid,
 });
 
 /// 纯计算可在工作 isolate 执行；保留原 60 天、最多 50 个实例的预约范围。
@@ -391,6 +396,10 @@ List<AlarmPlan> buildAlarmPlans(AlarmPlanInput input) {
               'at': millis,
               'title': task.title,
               'zone': input.zone,
+              // Android 插件的待触发列表来自缓存。调度模式纳入比较，
+              // 让旧预约沿用原 ID 重新提交给系统。
+              if (input.isAndroid)
+                'androidScheduleMode': _androidScheduleMode.name,
             }),
           ),
         );

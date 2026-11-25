@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
@@ -19,22 +21,34 @@ class TaskTimeBlockBloc extends Bloc<TaskTimeBlockEvent, TaskTimeBlockState> {
     required Jiffy date,
     bool isDemo = false,
   }) : super(TaskTimeBlockState.initial(date: date, isDemo: isDemo)) {
-    on<TaskTimeBlockStarted>(_onStarted, transformer: restartable());
+    on<TaskTimeBlockStarted>(_onStarted);
     on<TaskTimeBlockTasksUpdated>(_onTasksUpdated, transformer: restartable());
     on<TaskTimeBlockHoverUpdated>(_onHoverUpdated);
     on<TaskTimeBlockHoverCleared>(_onHoverCleared);
   }
 
-  Future<void> _onStarted(
+  Timer? _minuteTimer;
+
+  void _onStarted(
     TaskTimeBlockStarted event,
     Emitter<TaskTimeBlockState> emit,
-  ) async {
+  ) {
+    if (isClosed) return;
     emit(_mapClockToState());
 
-    await emit.forEach(
-      _minuteClockStream(),
-      onData: (_) => _mapClockToState(),
+    _minuteTimer?.cancel();
+    final now = DateTime.now();
+    // 对齐到下一分钟，页面关闭时取消尚未触发的刷新。
+    _minuteTimer = Timer(
+      Duration(milliseconds: 60000 - (now.second * 1000 + now.millisecond)),
+      () => add(const TaskTimeBlockStarted()),
     );
+  }
+
+  @override
+  Future<void> close() {
+    _minuteTimer?.cancel();
+    return super.close();
   }
 
   void _onTasksUpdated(
@@ -97,17 +111,5 @@ class TaskTimeBlockBloc extends Bloc<TaskTimeBlockEvent, TaskTimeBlockState> {
       ),
       currentTimeTop: () => TaskTimeBlockMetrics.topFromMinutes(minutes),
     );
-  }
-
-  /// 对齐到下一分钟整点后持续产出，供 emit.forEach 订阅
-  Stream<void> _minuteClockStream() async* {
-    while (true) {
-      final now = DateTime.now();
-      final delay = Duration(
-        milliseconds: 60000 - (now.second * 1000 + now.millisecond),
-      );
-      await Future<void>.delayed(delay);
-      yield null;
-    }
   }
 }

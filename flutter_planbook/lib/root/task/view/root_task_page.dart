@@ -304,8 +304,10 @@ class _RootTaskPageState extends State<_RootTaskPage> {
                   const PullDownMenuDivider.large(),
                 if (tab == RootTaskTab.month ||
                     (tab == RootTaskTab.day &&
-                        bloc.state.dayViewType ==
-                            RootTaskViewType.timeBlock)) ...[
+                        bloc.state.dayViewType == RootTaskViewType.timeBlock) ||
+                    (tab == RootTaskTab.week &&
+                        bloc.state.weekViewMode ==
+                            TaskWeekViewMode.timeBlock)) ...[
                   PullDownMenuTitle(title: Text(context.l10n.taskColor)),
                   PullDownMenuItem.selectable(
                     icon: FontAwesomeIcons.tableCellsLarge.data,
@@ -509,23 +511,31 @@ class _RootTaskPageState extends State<_RootTaskPage> {
                   ),
                 ),
               ),
+              PullDownMenuItem.selectable(
+                icon: FontAwesomeIcons.tableList.data,
+                iconColor: theme.colorScheme.primary,
+                title: context.l10n.timeBlock,
+                selected: viewMode == TaskWeekViewMode.timeBlock,
+                onTap: () => context.read<RootTaskBloc>().add(
+                  const RootTaskWeekViewModeChanged(
+                    weekViewMode: TaskWeekViewMode.timeBlock,
+                  ),
+                ),
+              ),
             ],
             buttonBuilder: (context, showMenu) => CupertinoButton(
               padding: EdgeInsets.zero,
               onLongPress: showMenu,
               minimumSize: const Size.square(kMinInteractiveDimension),
-              onPressed: () {
-                final next = viewMode == TaskWeekViewMode.grid
-                    ? TaskWeekViewMode.list
-                    : TaskWeekViewMode.grid;
-                context.read<RootTaskBloc>().add(
-                  RootTaskWeekViewModeChanged(weekViewMode: next),
-                );
-              },
+              onPressed: () => context.read<RootTaskBloc>().add(
+                const RootTaskWeekViewModeChanged(),
+              ),
               child: FaIcon(
-                viewMode == TaskWeekViewMode.grid
-                    ? FontAwesomeIcons.gripVertical
-                    : FontAwesomeIcons.list,
+                switch (viewMode) {
+                  TaskWeekViewMode.grid => FontAwesomeIcons.gripVertical,
+                  TaskWeekViewMode.list => FontAwesomeIcons.list,
+                  TaskWeekViewMode.timeBlock => FontAwesomeIcons.tableList,
+                },
                 size: 18,
               ),
             ),

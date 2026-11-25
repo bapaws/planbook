@@ -46,8 +46,8 @@ class AppSupabase {
     Supabase supabase;
     if (kDebugMode) {
       supabase = await Supabase.initialize(
-        url: 'https://rejmbcwozhohcxfvquus.supabase.co',
-        anonKey: 'sb_publishable_DHbbqiD_EzFMRy-PFJVc8A_zwLnqog3',
+        url: 'https://koiycgaevtikftksnthy.supabase.co',
+        anonKey: 'sb_publishable_h7dDhGQv2lWpfX2RlipWqg_7atgDT8c',
         postgrestOptions: const PostgrestClientOptions(schema: 'planbook'),
       );
     } else {

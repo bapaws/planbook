@@ -11,6 +11,7 @@ import 'package:flutter_planbook/task/duration/model/task_duration_entity.dart';
 import 'package:flutter_planbook/task/new/cubit/task_new_cubit.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_core/planbook_core.dart';
+import 'package:planbook_notification/planbook_notification.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
 class TaskNewBottomBar extends StatelessWidget {

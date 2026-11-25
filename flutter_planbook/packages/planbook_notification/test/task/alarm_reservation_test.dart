@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/planbook_api.dart';
-import 'package:planbook_repository/task/alarm_notification_service.dart';
-import 'package:planbook_repository/task/alarm_reservation_store.dart';
+import 'package:planbook_notification/task/alarm_notification_service.dart';
+import 'package:planbook_notification/task/alarm_reservation_store.dart';
 
 class _Store implements AlarmReservationStore {
   Map<String, dynamic>? state;
@@ -334,6 +334,7 @@ void main() {
       tasks: [task.toJson()],
       now: start.subtract(hours: 1).dateTime.millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
+      isAndroid: false,
     ));
     final second = buildAlarmPlans((
       tasks: [task.toJson()],
@@ -343,6 +344,7 @@ void main() {
           .dateTime
           .millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
+      isAndroid: false,
     ));
     expect(first, hasLength(50));
     expect(second, hasLength(50));
@@ -367,9 +369,53 @@ void main() {
       tasks: [task.toJson()],
       now: start.dateTime.millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
+      isAndroid: false,
     ));
     expect(plans, hasLength(2));
     expect(plans.first.at, start.add(hours: 9).dateTime.millisecondsSinceEpoch);
     expect(plans.first.key, isNot(plans.last.key));
+  });
+
+  test('Android 旧预约沿用相同 ID 改用非精确调度，之后校正不重复预约', () async {
+    final start = Jiffy.parse('2026-10-18T09:00:00');
+    final task = Task(
+      id: 't',
+      title: '任务',
+      layer: 0,
+      childCount: 0,
+      order: 0,
+      isAllDay: false,
+      alarms: [EventAlarm.relative(0)],
+      startAt: start,
+      createdAt: start,
+    );
+    final tasks = [task.toJson()];
+    final now = start.subtract(hours: 1).dateTime.millisecondsSinceEpoch;
+    final before = buildAlarmPlans((
+      tasks: tasks,
+      now: now,
+      zone: 'Asia/Shanghai',
+      isAndroid: false,
+    ));
+    await reconcile(before);
+    final id = scheduled.single;
+    final after = buildAlarmPlans((
+      tasks: tasks,
+      now: now,
+      zone: 'Asia/Shanghai',
+      isAndroid: true,
+    ));
+    expect(after.single.key, before.single.key);
+    expect(after.single.at, before.single.at);
+    expect(
+      jsonDecode(after.single.payload),
+      containsPair('androidScheduleMode', 'inexactAllowWhileIdle'),
+    );
+
+    await reconcile(after);
+    await reconcile(after);
+    expect(scheduled, [id, id]);
+    expect(canceled, isEmpty);
+    expect(pending, {id: after.single.payload});
   });
 }

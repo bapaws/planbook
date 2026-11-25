@@ -1544,6 +1544,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0+1"
+  planbook_notification:
+    dependency: "direct main"
+    description:
+      path: "packages/planbook_notification"
+      relative: true
+    source: path
+    version: "0.1.0"
   planbook_repository:
     dependency: "direct main"
     description:

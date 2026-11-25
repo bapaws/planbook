@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +27,13 @@ import 'package:flutter_planbook/task/month/view/task_month_list_tile.dart';
 import 'package:flutter_planbook/task/month/view/task_month_page.dart';
 import 'package:flutter_planbook/task/service/task_action_service.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_layout_item.dart';
+import 'package:flutter_planbook/task/time_block/model/task_time_block_metrics.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_current_time_line.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_demo_banner.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_drag_indicator.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_grid.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_item.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_page.dart';
 import 'package:flutter_planbook/task/today/bloc/task_today_bloc.dart';
 import 'package:flutter_planbook/task/today/view/task_focus_view.dart';
 import 'package:flutter_planbook/task/week/bloc/task_week_bloc.dart';
@@ -37,6 +44,7 @@ import 'package:flutter_planbook/task/week/view/task_week_focus_cell.dart';
 import 'package:flutter_planbook/task/week/view/task_week_list_day_group.dart';
 import 'package:flutter_planbook/task/week/view/task_week_list_day_tasks.dart';
 import 'package:flutter_planbook/task/week/view/task_week_page.dart';
+import 'package:flutter_planbook/task/week/view/task_week_time_block_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:planbook_api/database/color_scheme_converter.dart' as stored;
@@ -62,6 +70,13 @@ class _App extends MockBloc<AppEvent, AppState> implements AppBloc {}
 
 class _Purchases extends MockBloc<AppPurchasesEvent, AppPurchasesState>
     implements AppPurchasesBloc {}
+
+class _NonProPurchasesState extends AppPurchasesState {
+  const _NonProPurchasesState();
+
+  @override
+  bool get isPremium => false;
+}
 
 class _Tasks extends Mock implements TasksRepository {}
 
@@ -220,6 +235,7 @@ class _Harness {
             : MaterialApp.router(
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
+                builder: EasyLoading.init(),
                 routerConfig: router.config(),
               ),
       ),
@@ -309,6 +325,7 @@ void main() {
     registerFallbackValue(_date);
     registerFallbackValue(TaskListMode.today);
     registerFallbackValue(TaskPriority.high);
+    registerFallbackValue(_task('fallback').task);
     registerFallbackValue(NoteType.weeklyFocus);
     registerFallbackValue(
       PeriodNoteTarget(date: _date, type: NoteType.monthlyFocus),
@@ -426,7 +443,485 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final mode in TaskWeekViewMode.values) {
+  testWidgets('手机周时间块同屏展示七天，打开侧栏后支持横滑和跨天拖动', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final h = _Harness(weekMode: TaskWeekViewMode.list);
+    addTearDown(h.close);
+    final monday = _date.startOf(Unit.week);
+    final tuesday = monday.add(days: 1);
+    final start = monday.add(hours: 9);
+    final mondayTask = _task('周一任务');
+    final scheduled = mondayTask.copyWith(
+      task: mondayTask.task.copyWith(
+        isAllDay: false,
+        startAt: Value(start),
+        endAt: Value(start.add(hours: 1)),
+        dueAt: Value(tuesday),
+      ),
+    );
+    h.taskStreamForDay = (day) => Stream.value([
+      if (day.isSame(monday, unit: Unit.day) ||
+          day.isSame(tuesday, unit: Unit.day))
+        scheduled,
+    ]);
+    when(
+      () => h.tasks.update(
+        task: any(named: 'task'),
+        tags: any(named: 'tags'),
+      ),
+    ).thenAnswer((_) async {});
+
+    await tester.pumpWidget(h.wrap(const TaskWeekPage()));
+    await _settle(tester);
+    expect(find.byType(TaskWeekListDayGroup), findsWidgets);
+    h.rootStates.add(
+      h.root.state.copyWith(weekViewMode: TaskWeekViewMode.timeBlock),
+    );
+    await _settle(tester);
+    expect(find.byType(TaskWeekListDayGroup), findsNothing);
+    final timeline = find.byType(TaskWeekTimeBlockView);
+    expect(timeline, findsOneWidget);
+    final grid = find.byType(TaskTimeBlockGrid);
+    final dayColumns = find.byType(TaskTimeBlockDayScope);
+    expect(grid, findsOneWidget);
+    expect(dayColumns, findsNWidgets(7));
+    final header = find.text('${tuesday.E}\n${tuesday.date}');
+    final fullWidthHeaderX = tester.getCenter(header).dx;
+    expect(tester.getTopRight(dayColumns.last).dx, closeTo(390, 0.001));
+    await tester.dragFrom(const Offset(300, 420), const Offset(-140, 0));
+    await _settle(tester);
+    expect(tester.getCenter(header).dx, fullWidthHeaderX);
+
+    final block = find.byType(TaskTimeBlockItem);
+    // 截止时间在周二，实际只占用周一的时间。
+    expect(block, findsOneWidget);
+    expect(tester.widget<TaskTimeBlockItem>(block).isCompact, isTrue);
+    expect(
+      tester.getTopLeft(block).dy,
+      tester.getTopLeft(dayColumns.first).dy +
+          9 * TaskTimeBlockMetrics.hourHeight,
+    );
+
+    final requests = h.taskRequests;
+    h.rootStates.add(h.root.state.copyWith(showSourcePanel: true));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('week_source_panel')), findsOneWidget);
+    expect(
+      tester.getTopRight(dayColumns.last).dx,
+      greaterThan(tester.getTopRight(timeline).dx),
+    );
+
+    const anchor = Offset(12, 24);
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(block) + anchor,
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(
+      tester.getTopLeft(dayColumns.first) +
+          const Offset(0, 10 * 60 + 5) +
+          anchor,
+    );
+    await tester.pump();
+    final preview = find.byType(TaskTimeBlockDragIndicator);
+    expect(tester.widget<TaskTimeBlockDragIndicator>(preview).label, '10:05');
+
+    await gesture.moveTo(
+      tester.getTopLeft(dayColumns.at(1)) +
+          const Offset(0, 10 * 60 + 25) +
+          anchor,
+    );
+    await tester.pump();
+    expect(preview, findsOneWidget);
+    final label = find.descendant(of: preview, matching: find.text('10:25'));
+    expect(
+      tester.getCenter(label).dx,
+      lessThan(tester.getTopLeft(dayColumns.first).dx),
+    );
+    final previewRect = tester.getRect(preview);
+    final timelineRect = tester.getRect(timeline);
+    expect(previewRect.left, timelineRect.left);
+    expect(previewRect.right, timelineRect.right);
+    expect(
+      previewRect.center.dy,
+      closeTo(
+        tester.getTopLeft(dayColumns.at(1)).dy +
+            TaskTimeBlockMetrics.topFromMinutes(10 * 60 + 25),
+        0.001,
+      ),
+    );
+    await gesture.up();
+    await _settle(tester);
+    expect(preview, findsNothing);
+
+    final updated =
+        verify(
+              () => h.tasks.update(
+                task: captureAny(named: 'task'),
+                tags: any(named: 'tags'),
+              ),
+            ).captured.single
+            as Task;
+    expect(updated.startAt, tuesday.add(hours: 10, minutes: 25));
+    expect(updated.endAt, tuesday.add(hours: 11, minutes: 25));
+
+    final before = tester.getCenter(header).dx;
+    final left = tester.getTopLeft(dayColumns.at(1)).dx;
+    final gridLeft = tester.getTopLeft(grid).dx;
+    await tester.dragFrom(const Offset(200, 420), const Offset(-120, 0));
+    await _settle(tester);
+    expect(tester.getCenter(header).dx, lessThan(before));
+    expect(
+      before - tester.getCenter(header).dx,
+      closeTo(left - tester.getTopLeft(dayColumns.at(1)).dx, 0.001),
+    );
+    expect(tester.getTopLeft(grid).dx, gridLeft);
+    h.rootStates.add(h.root.state.copyWith(showSourcePanel: false));
+    await _settle(tester);
+    expect(tester.getCenter(header).dx, closeTo(fullWidthHeaderX, 0.001));
+    expect(tester.getTopRight(dayColumns.last).dx, closeTo(390, 0.001));
+
+    final gridTop = tester.getTopLeft(grid).dy;
+    final headerBeforeScroll = tester.getRect(header);
+    final taskBeforeScroll = tester.widget<TaskTimeBlockItem>(block);
+    await tester.dragFrom(const Offset(300, 420), const Offset(0, -120));
+    await _settle(tester);
+    expect(tester.getTopLeft(grid).dy, lessThan(gridTop));
+    expect(tester.getRect(header), headerBeforeScroll);
+    expect(tester.widget<TaskTimeBlockItem>(block), same(taskBeforeScroll));
+    expect(h.taskRequests, requests);
+
+    tester.view.physicalSize = const Size(320, 844);
+    final nextWeek = monday.add(weeks: 1);
+    h.weekStates.add(h.week.state.copyWith(date: nextWeek));
+    await _settle(tester);
+    expect(block, findsNothing);
+    expect(find.text('${nextWeek.E}\n${nextWeek.date}'), findsOneWidget);
+    expect(tester.getTopRight(dayColumns.last).dx, closeTo(320, 0.001));
+    expect(h.taskRequests, requests + 7);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final resizeStart in [true, false]) {
+    final edge = resizeStart ? '上' : '下';
+    testWidgets('调整跨天任务的$edge边缘时保留另一端的原始时间', (tester) async {
+      final h = _Harness(weekMode: TaskWeekViewMode.timeBlock);
+      addTearDown(h.close);
+      final firstDay = _date.startOf(Unit.week);
+      final nextDay = firstDay.add(days: 1);
+      final start = firstDay.add(hours: 9);
+      final end = nextDay.add(hours: 10);
+      final task = _task('跨天任务');
+      final scheduled = task.copyWith(
+        task: task.task.copyWith(
+          isAllDay: false,
+          startAt: Value(start),
+          endAt: Value(end),
+        ),
+      );
+      h.taskStreamForDay = (day) => Stream.value([
+        if (day.isSame(firstDay, unit: Unit.day) ||
+            day.isSame(nextDay, unit: Unit.day))
+          scheduled,
+      ]);
+      when(
+        () => h.tasks.update(
+          task: any(named: 'task'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((_) async {});
+
+      await tester.pumpWidget(h.wrap(const TaskWeekPage()));
+      await _settle(tester);
+      final resizeDay = resizeStart ? firstDay : nextDay;
+      final block = find.byWidgetPredicate(
+        (widget) =>
+            widget is TaskTimeBlockItem &&
+            widget.dayStart.isSame(resizeDay, unit: Unit.day),
+      );
+      final rect = tester.getRect(block);
+      await tester.dragFrom(
+        Offset(rect.left + 8, resizeStart ? rect.top + 6 : rect.bottom - 6),
+        const Offset(0, 45),
+      );
+      await _settle(tester);
+
+      final updated =
+          verify(
+                () => h.tasks.update(
+                  task: captureAny(named: 'task'),
+                  tags: any(named: 'tags'),
+                ),
+              ).captured.single
+              as Task;
+      if (resizeStart) {
+        expect(updated.startAt!.isAfter(start), isTrue);
+        expect(updated.endAt, end);
+      } else {
+        expect(updated.startAt, start);
+        expect(updated.endAt!.isAfter(end), isTrue);
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  for (final isWeek in [false, true]) {
+    final view = isWeek ? '周' : '日';
+    testWidgets('$view时间块拖到上下边缘时滚动并按预览时刻排期', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final h = _Harness(weekMode: TaskWeekViewMode.timeBlock);
+      addTearDown(h.close);
+      final monday = _date.startOf(Unit.week);
+      final source = _task('拖动排期');
+      h.taskStreamForDay = (day) => Stream.value([
+        if (day.isSame(monday, unit: Unit.day))
+          source.copyWith(
+            task: source.task.copyWith(
+              isAllDay: false,
+              startAt: Value(monday.add(hours: 9)),
+              endAt: Value(monday.add(hours: 10)),
+            ),
+          ),
+      ]);
+      when(
+        () => h.tasks.update(
+          task: any(named: 'task'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((_) async {});
+      await tester.pumpWidget(
+        h.wrap(isWeek ? const TaskWeekPage() : TaskTimeBlockPage(date: monday)),
+      );
+      await _settle(tester);
+
+      final scroll = find.byWidgetPredicate(
+        (widget) =>
+            widget is SingleChildScrollView &&
+            widget.scrollDirection == Axis.vertical,
+      );
+      final controller = tester
+          .widget<SingleChildScrollView>(scroll)
+          .controller!;
+      final viewport = tester.getRect(scroll);
+      final beforeDown = controller.offset;
+      final taskOrigin = tester.getTopLeft(find.byType(TaskTimeBlockItem));
+      const anchor = Offset(12, 24);
+      final gesture = await tester.startGesture(taskOrigin + anchor);
+      await tester.pump(const Duration(milliseconds: 600));
+
+      final targetX = isWeek
+          ? tester.getTopLeft(find.byType(TaskTimeBlockDayScope).at(1)).dx +
+                anchor.dx
+          : taskOrigin.dx + anchor.dx;
+      final preview = find.byType(TaskTimeBlockDragIndicator);
+      await gesture.moveTo(Offset(targetX, viewport.bottom - 112));
+      await tester.pump();
+      final firstPreview = tester
+          .widget<TaskTimeBlockDragIndicator>(preview)
+          .minutes;
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(controller.offset, greaterThan(beforeDown));
+      expect(
+        tester.widget<TaskTimeBlockDragIndicator>(preview).minutes,
+        greaterThan(firstPreview),
+      );
+
+      final beforeUp = controller.offset;
+      await gesture.moveTo(Offset(targetX, viewport.center.dy));
+      await tester.pump(const Duration(milliseconds: 96));
+      expect(controller.offset, beforeUp);
+
+      await gesture.moveTo(Offset(targetX, viewport.top + 30));
+      await tester.pump();
+      final initialUpperPreview = tester
+          .widget<TaskTimeBlockDragIndicator>(preview)
+          .minutes;
+      await tester.pump(const Duration(milliseconds: 64));
+      expect(controller.offset, lessThan(beforeUp));
+      final dropMinutes = tester
+          .widget<TaskTimeBlockDragIndicator>(preview)
+          .minutes;
+      expect(dropMinutes, lessThan(initialUpperPreview));
+
+      final beforeDrop = controller.offset;
+      await gesture.up();
+      await _settle(tester);
+      final updated =
+          verify(
+                () => h.tasks.update(
+                  task: captureAny(named: 'task'),
+                  tags: any(named: 'tags'),
+                ),
+              ).captured.single
+              as Task;
+      final targetDay = isWeek ? monday.add(days: 1) : monday;
+      expect(updated.startAt, targetDay.add(minutes: dropMinutes));
+      expect(updated.endAt, targetDay.add(minutes: dropMinutes + 60));
+      expect(controller.offset, beforeDrop);
+      expect(preview, findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('周当前时间线与网格对齐，横滑时标签留在时间轴上', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final h = _Harness(weekMode: TaskWeekViewMode.timeBlock);
+    addTearDown(h.close);
+    await tester.pumpWidget(h.wrap(const TaskWeekPage()));
+    await _settle(tester);
+    final line = find.byType(TaskTimeBlockCurrentTimeLine);
+    expect(line, findsNothing);
+
+    h.weekStates.add(h.week.state.copyWith(date: Jiffy.now()));
+    h.rootStates.add(h.root.state.copyWith(showSourcePanel: true));
+    await _settle(tester);
+    expect(line, findsOneWidget);
+
+    final clock = tester.widget<TaskTimeBlockCurrentTimeLine>(line);
+    final parts = clock.label.split(':');
+    final minutes = int.parse(parts.first) * 60 + int.parse(parts.last);
+    final rect = tester.getRect(line);
+    final firstColumn = find.byType(TaskTimeBlockDayScope).first;
+    final grid = find.byType(TaskTimeBlockGrid);
+    final origin = tester.getTopLeft(grid);
+    final firstColumnLeft = tester.getTopLeft(firstColumn).dx;
+    final label = find.descendant(of: line, matching: find.text(clock.label));
+    final viewport = tester.getRect(find.byType(TaskWeekTimeBlockView));
+    expect(
+      rect.center.dy,
+      closeTo(origin.dy + TaskTimeBlockMetrics.topFromMinutes(minutes), 0.001),
+    );
+    expect(rect.center.dy, inInclusiveRange(viewport.top, viewport.bottom));
+    expect(rect.right, closeTo(viewport.right, 0.001));
+    expect(tester.getCenter(label).dx, lessThan(origin.dx));
+
+    await tester.dragFrom(const Offset(200, 420), const Offset(-120, 0));
+    await _settle(tester);
+    expect(tester.getTopLeft(firstColumn).dx, lessThan(firstColumnLeft));
+    expect(tester.getTopLeft(grid), origin);
+    expect(tester.getRect(line).left, rect.left);
+    expect(tester.getRect(line).right, rect.right);
+
+    h.weekStates.add(h.week.state.copyWith(date: _date));
+    await _settle(tester);
+    expect(line, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('周时间块对非 PRO 显示整周演示、升级横幅，开通后显示真实任务', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final h = _Harness(weekMode: TaskWeekViewMode.timeBlock);
+    addTearDown(h.close);
+    final purchases = StreamController<AppPurchasesState>.broadcast();
+    addTearDown(purchases.close);
+    whenListen(
+      h.purchases,
+      purchases.stream,
+      initialState: const _NonProPurchasesState(),
+    );
+    final monday = _date.startOf(Unit.week);
+    final scheduled = _task('真实排程');
+    h
+      ..taskData = [_task('收集箱任务')]
+      ..taskStreamForDay = (day) => Stream.value([
+        if (day.isSame(monday, unit: Unit.day))
+          scheduled.copyWith(
+            task: scheduled.task.copyWith(
+              isAllDay: false,
+              startAt: Value(monday.add(hours: 9)),
+              endAt: Value(monday.add(hours: 10)),
+            ),
+          ),
+      ]);
+    final router = RootStackRouter.build(
+      routes: [
+        NamedRouteDef(
+          name: 'WeekTimeBlockDemoTestRoute',
+          path: '/',
+          builder: (_, _) => const Scaffold(body: TaskWeekPage()),
+        ),
+        NamedRouteDef(
+          name: AppPurchasesRoute.name,
+          builder: (_, _) => const Scaffold(body: Text('PRO 购买页')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(h.wrap(const SizedBox(), router: router));
+    await _settle(tester);
+
+    final banner = find.byType(AppDemoBanner);
+    final blocks = find.byType(TaskTimeBlockItem);
+    final demoItems = tester.widgetList<TaskTimeBlockItem>(blocks).toList();
+    expect(banner, findsOneWidget);
+    expect(demoItems, hasLength(14));
+    expect(demoItems.every((item) => item.isDemo), isTrue);
+    expect(
+      demoItems.map((item) => item.item.task.id).toSet(),
+      hasLength(demoItems.length),
+    );
+    expect(find.text('真实排程'), findsNothing);
+    expect(h.taskRequests, 0);
+
+    final proPage = find.text('PRO 购买页');
+    await tester.tap(banner);
+    await _settle(tester);
+    expect(proPage, findsOneWidget);
+    router.pop();
+    await _settle(tester);
+
+    h.rootStates.add(h.root.state.copyWith(showSourcePanel: true));
+    await _settle(tester);
+    final inbox = find.text('收集箱任务');
+    final gesture = await tester.startGesture(tester.getCenter(inbox));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(
+      tester.getTopLeft(find.byType(TaskTimeBlockDayScope).first) +
+          const Offset(25, 10 * 60),
+    );
+    await tester.pump();
+    await gesture.up();
+    await _settle(tester);
+    expect(proPage, findsOneWidget);
+    verifyNever(
+      () => h.tasks.update(
+        task: any(named: 'task'),
+        tags: any(named: 'tags'),
+      ),
+    );
+    router.pop();
+    await _settle(tester);
+    expect(inbox, findsOneWidget);
+
+    purchases.add(const AppPurchasesState(activeProductId: 'pro'));
+    await _settle(tester);
+    expect(banner, findsNothing);
+    expect(tester.widget<TaskTimeBlockItem>(blocks).isDemo, isFalse);
+    expect(find.text('真实排程'), findsOneWidget);
+    expect(h.taskRequests, 7);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final mode in [TaskWeekViewMode.grid, TaskWeekViewMode.list]) {
     testWidgets('周$mode：重点总结独立更新，保留任务网格和订阅；切周仍更新日期', (
       tester,
     ) async {
@@ -690,7 +1185,7 @@ void main() {
     });
   }
 
-  for (final mode in TaskWeekViewMode.values) {
+  for (final mode in [TaskWeekViewMode.grid, TaskWeekViewMode.list]) {
     testWidgets('周$mode：同周重新选日保留任务 Bloc，清空笔记与切总结立即生效', (
       tester,
     ) async {

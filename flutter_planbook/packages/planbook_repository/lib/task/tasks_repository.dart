@@ -13,7 +13,6 @@ import 'package:planbook_repository/sync/database_pull_lock.dart';
 import 'package:planbook_repository/sync/merge_remote_rows.dart';
 import 'package:planbook_repository/sync/pull_sync_coordinator.dart';
 import 'package:planbook_repository/sync/pull_write_fence.dart';
-import 'package:planbook_repository/task/alarm_notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_planbook_api/sync/remote_table_pull.dart';
 import 'package:supabase_planbook_api/task/supabase_task_api.dart';
@@ -27,10 +26,12 @@ class TasksRepository {
     required AppDatabase db,
     required OutboxApi outboxApi,
     SupabaseTaskApi? supabaseTaskApi,
+    Future<void> Function()? reconcileAlarms,
   }) : _db = db,
        _sp = sp,
        _tagApi = tagApi,
        _supabaseTaskApi = supabaseTaskApi ?? SupabaseTaskApi(sp: sp),
+       _reconcileAlarms = reconcileAlarms,
        _dbTaskApi = DatabaseTaskApi(
          db: db,
          tagApi: tagApi,
@@ -83,6 +84,7 @@ class TasksRepository {
   final DatabaseTaskDeleteApi _dbTaskDeleteApi;
 
   final SupabaseTaskApi _supabaseTaskApi;
+  final Future<void> Function()? _reconcileAlarms;
 
   String? get userId => AppSupabase.client?.auth.currentUser?.id;
 
@@ -390,7 +392,7 @@ class TasksRepository {
     if (syncedTasks.isNotEmpty ||
         (list is RemoteSyncRows &&
             list.batches['task_activities']!.rows.isNotEmpty)) {
-      unawaited(AlarmNotificationService.instance.reconcileAll());
+      unawaited(rescheduleAllRecurringAlarms());
     }
   }
 
@@ -503,10 +505,10 @@ class TasksRepository {
     return true;
   }
 
-  /// 滚动补 schedule：为所有带闹钟的重复任务重新调度，使预约窗口始终覆盖「从现在起」的未来一段时间。
-  /// 应在应用启动和从后台回到前台时调用。
+  /// 校正单次任务和重复任务的预约，并向前滚动重复任务的预约窗口。
+  /// 应用启动、恢复前台和同步任务后都会触发。
   Future<void> rescheduleAllRecurringAlarms() async {
-    await AlarmNotificationService.instance.reconcileAll();
+    await _reconcileAlarms?.call();
   }
 
   /// 提醒迁移覆盖单次与重复任务；不创建首页订阅或修改实例表。

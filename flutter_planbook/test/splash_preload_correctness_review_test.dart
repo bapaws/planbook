@@ -6,7 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/planbook_api.dart';
-import 'package:planbook_repository/task/alarm_notification_service.dart';
+import 'package:planbook_notification/task/alarm_notification_service.dart';
 
 class _ReviewApi extends DatabaseTaskTodayApi {
   _ReviewApi({
@@ -53,6 +53,7 @@ void main() {
     tasks: [task.toJson()],
     now: day.add(hours: 7).dateTime.millisecondsSinceEpoch,
     zone: 'Asia/Shanghai',
+    isAndroid: false,
   )).map((p) => (p.key, p.title, p.at, p.payload)).toList();
 
   Future<void> insertSeries(RecurrenceRule rule) => db

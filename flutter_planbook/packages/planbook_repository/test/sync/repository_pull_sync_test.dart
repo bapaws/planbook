@@ -44,6 +44,7 @@ void main() {
   late _Tasks remote;
   late TasksRepository tasks;
   late _Writes writes;
+  late List<int?> alarmReconciliationCursors;
   final date = Jiffy.parse('2026-10-18T09:00:00');
 
   Task task(String id) => Task(
@@ -65,12 +66,18 @@ void main() {
     outbox = OutboxApi(db: db);
     tags = DatabaseTagApi(db: db, outboxApi: outbox);
     remote = _Tasks();
+    alarmReconciliationCursors = [];
     tasks = TasksRepository(
       sp: sp,
       db: db,
       tagApi: tags,
       outboxApi: outbox,
       supabaseTaskApi: remote,
+      reconcileAlarms: () async {
+        alarmReconciliationCursors.add(
+          sp.getInt(SupabaseTaskApi.cursorKey(null)),
+        );
+      },
     );
   });
   tearDown(() => db.close());
@@ -94,6 +101,7 @@ void main() {
       sp.getInt(SupabaseTaskApi.cursorKey(null)),
       date.dateTime.millisecondsSinceEpoch,
     );
+    expect(alarmReconciliationCursors, [date.dateTime.millisecondsSinceEpoch]);
     verify(() => remote.getLatestTasks(force: false)).called(1);
   });
 

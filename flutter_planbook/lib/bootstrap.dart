@@ -22,6 +22,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:planbook_api/database/database_recovery.dart';
 import 'package:planbook_core/planbook_core.dart';
+import 'package:planbook_notification/planbook_notification.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_planbook_api/supabase_planbook_api.dart';
@@ -235,11 +236,13 @@ Future<Widget> _initApp() async {
     sp: sp,
     tagApi: tagApi,
   );
+  final alarmNotificationService = AlarmNotificationService.instance;
   final tasksRepository = TasksRepository(
     sp: sp,
     tagApi: tagApi,
     db: db,
     outboxApi: outboxApi,
+    reconcileAlarms: alarmNotificationService.reconcileAll,
   );
   final notesRepository = NotesRepository(
     sp: sp,
@@ -252,7 +255,7 @@ Future<Widget> _initApp() async {
     db: db,
   );
 
-  AlarmNotificationService.instance.configure(
+  alarmNotificationService.configure(
     loadTasks: tasksRepository.getTasksForAlarms,
     loadTask: tasksRepository.getTaskForAlarm,
     account: () => tasksRepository.userId,

@@ -1,0 +1,26 @@
+name: planbook_notification
+description: Planbook 任务本地通知调度和预约校正。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ^3.32.0
+
+dependencies:
+  database_planbook_api:
+    path: ../database_planbook_api
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^19.3.1
+  flutter_timezone: ^4.0.0
+  jiffy: ^6.4.3
+  path_provider: ^2.1.5
+  planbook_api:
+    path: ../planbook_api
+  timezone: ^0.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^9.0.0

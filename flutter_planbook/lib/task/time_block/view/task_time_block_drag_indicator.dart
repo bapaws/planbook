@@ -16,7 +16,9 @@ class TaskTimeBlockDragIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = theme.colorScheme.primary;
-    final top = TaskTimeBlockMetrics.topFromMinutes(minutes);
+    final top =
+        TaskTimeBlockMetrics.gridTopExtraHeight +
+        TaskTimeBlockMetrics.topFromMinutes(minutes);
 
     return Positioned(
       top: top - 8,
@@ -39,13 +41,16 @@ class TaskTimeBlockDragIndicator extends StatelessWidget {
                       horizontal: 4,
                       vertical: 1,
                     ),
-                    child: Text(
-                      label,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimary,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onPrimary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),

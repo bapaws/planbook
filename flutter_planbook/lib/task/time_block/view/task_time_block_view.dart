@@ -1,16 +1,15 @@
-import 'dart:async';
-
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
+import 'package:flutter_planbook/task/list/view/task_drag_operation.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_target.dart';
 import 'package:flutter_planbook/task/list/view/task_list_delete_dialog_listener.dart';
 import 'package:flutter_planbook/task/time_block/bloc/task_time_block_bloc.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_layout_item.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_metrics.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_auto_scroller.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_current_time_line.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_demo_banner.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_drag_indicator.dart';
@@ -37,24 +36,14 @@ class TaskTimeBlockView extends StatefulWidget {
 }
 
 class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
-  late final ScrollController _scrollController;
+  final _scrollController = ScrollController();
+  late final TaskTimeBlockAutoScroller _autoScroller;
   final GlobalKey _gridKey = GlobalKey();
-
-  /// 拖拽自动滚动
-  Timer? _autoScrollTimer;
-  double _autoScrollVelocity = 0;
-
-  /// DragTarget 反馈位置（用于落点预览）
-  Offset? _lastDragFeedbackOffset;
-
-  /// 手指全局坐标（仅用于触发上下自动滚动）
-  Offset? _pointerGlobal;
 
   @override
   void initState() {
     super.initState();
-    _scrollController = ScrollController();
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointerEvent);
+    _autoScroller = TaskTimeBlockAutoScroller(_scrollController);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToCurrentTime();
     });
@@ -62,20 +51,9 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
 
   @override
   void dispose() {
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(
-      _handlePointerEvent,
-    );
-    _stopAutoScroll();
+    _autoScroller.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _handlePointerEvent(PointerEvent event) {
-    if (event is PointerDownEvent ||
-        event is PointerMoveEvent ||
-        event is PointerHoverEvent) {
-      _pointerGlobal = event.position;
-    }
   }
 
   /// 打开时滚动到当前时刻附近（约在视口 1/3 处）
@@ -86,10 +64,11 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
     if (top == null) return;
 
     final viewport = _scrollController.position.viewportDimension;
-    final target = (top - viewport / 3).clamp(
-      0.0,
-      _scrollController.position.maxScrollExtent,
-    );
+    final target =
+        (TaskTimeBlockMetrics.gridTopExtraHeight + top - viewport / 3).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
     _scrollController.jumpTo(target);
   }
 
@@ -142,7 +121,7 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
                 const SizedBox(width: 8),
               ],
             ),
-            const _TaskTimeBlockCurrentTimeOverlay(),
+            const TaskTimeBlockCurrentTimeOverlay(),
             const _TaskTimeBlockHoverOverlay(),
           ],
         ),
@@ -167,29 +146,31 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
   }
 
   void _onDragMove(DragTargetDetails<TaskEntity> details) {
-    _lastDragFeedbackOffset = details.offset;
-    final minutes = _snapMinutesFromGlobalOffset(details.offset);
+    _updateHover(details.offset);
+    _autoScroller.update(
+      target: this,
+      feedbackOffset: details.offset,
+      bottomInset: kRootBottomBarHeight + MediaQuery.paddingOf(context).bottom,
+      onScroll: _updateHover,
+    );
+  }
+
+  void _updateHover(Offset offset) {
+    final minutes = _snapMinutesFromGlobalOffset(offset);
     if (minutes != null) {
       context.read<TaskTimeBlockBloc>().add(TaskTimeBlockHoverUpdated(minutes));
     }
-    // 自动滚动只看手指位置，不看反馈块顶部
-    _updateAutoScroll(_pointerGlobal ?? details.offset);
   }
 
   void _clearHover() {
-    _stopAutoScroll();
-    _lastDragFeedbackOffset = null;
+    _autoScroller.stop();
     context.read<TaskTimeBlockBloc>().add(const TaskTimeBlockHoverCleared());
   }
 
   void _onTaskDropped(TaskEntity task, Offset offset) {
-    _stopAutoScroll();
-    _lastDragFeedbackOffset = null;
+    _clearHover();
     final minutes = _snapMinutesFromGlobalOffset(offset);
     if (minutes == null) return;
-
-    final timeBlockBloc = context.read<TaskTimeBlockBloc>()
-      ..add(const TaskTimeBlockHoverCleared());
 
     // 演示模式下任何投放操作都进入付费墙
     if (widget.isDemo) {
@@ -197,7 +178,9 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
       return;
     }
 
-    final startAt = timeBlockBloc.state.dayStart.add(minutes: minutes);
+    final startAt = context.read<TaskTimeBlockBloc>().state.dayStart.add(
+      minutes: minutes,
+    );
     final endAt = startAt.add(minutes: resolveTaskDurationMinutes(task));
     context.read<TaskListBloc>().add(
       TaskListTaskTimeBlocked(
@@ -214,86 +197,6 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
     if (renderBox == null) return null;
     final localOffset = renderBox.globalToLocal(globalOffset);
     return TaskTimeBlockMetrics.snapMinutesFromLocalDy(localOffset.dy);
-  }
-
-  /// 根据手指相对视口位置，决定向上 / 向下自动滚动
-  void _updateAutoScroll(Offset pointerGlobal) {
-    if (!_scrollController.hasClients) return;
-
-    final scrollContext =
-        _scrollController.position.context.notificationContext;
-    final box = scrollContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-
-    final localY = box.globalToLocal(pointerGlobal).dy;
-    final height = box.size.height;
-    const topEdge = TaskTimeBlockMetrics.autoScrollEdgeExtent;
-    // 底部热区 = 基础边缘 + 导航栏 + 安全区 + 额外余量
-    final bottomEdge =
-        TaskTimeBlockMetrics.autoScrollEdgeExtent +
-        TaskTimeBlockMetrics.autoScrollBottomExtraExtent +
-        kRootBottomBarHeight +
-        MediaQuery.of(context).padding.bottom;
-    const maxStep = TaskTimeBlockMetrics.autoScrollMaxStep;
-
-    var velocity = 0.0;
-    if (localY < topEdge) {
-      // 越靠近顶部滚得越快（负值 = 向上）
-      velocity = -maxStep * (1 - (localY / topEdge).clamp(0.0, 1.0));
-    } else if (localY > height - bottomEdge) {
-      final t = ((localY - (height - bottomEdge)) / bottomEdge).clamp(0.0, 1.0);
-      velocity = maxStep * t;
-    }
-
-    if (velocity == 0) {
-      _stopAutoScroll();
-      return;
-    }
-    _autoScrollVelocity = velocity;
-    _startAutoScroll();
-  }
-
-  void _startAutoScroll() {
-    if (_autoScrollTimer != null) return;
-    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 16), (_) {
-      if (!mounted || !_scrollController.hasClients) {
-        _stopAutoScroll();
-        return;
-      }
-      final position = _scrollController.position;
-      final next = (position.pixels + _autoScrollVelocity).clamp(
-        0.0,
-        position.maxScrollExtent,
-      );
-      if (next == position.pixels) {
-        _stopAutoScroll();
-        return;
-      }
-      _scrollController.jumpTo(next);
-
-      // 内容移动后，仍按反馈块位置刷新落点预览
-      final feedback = _lastDragFeedbackOffset;
-      if (feedback != null) {
-        final minutes = _snapMinutesFromGlobalOffset(feedback);
-        if (minutes != null) {
-          context.read<TaskTimeBlockBloc>().add(
-            TaskTimeBlockHoverUpdated(minutes),
-          );
-        }
-      }
-
-      // 手指可能仍停在边缘，按最新触点维持/调整滚动速度
-      final pointer = _pointerGlobal;
-      if (pointer != null) {
-        _updateAutoScroll(pointer);
-      }
-    });
-  }
-
-  void _stopAutoScroll() {
-    _autoScrollTimer?.cancel();
-    _autoScrollTimer = null;
-    _autoScrollVelocity = 0;
   }
 }
 
@@ -326,6 +229,7 @@ class _TaskTimeBlockGridArea extends StatelessWidget {
       builder: (context, data) {
         return TaskDragTarget(
           key: gridKey,
+          operation: isDemo ? null : TaskDragOperation.move,
           onMove: onDragMove,
           onLeave: (_) => onClearHover(),
           onAcceptWithDetails: (details) {
@@ -343,33 +247,6 @@ class _TaskTimeBlockGridArea extends StatelessWidget {
                 ),
             ],
           ),
-        );
-      },
-    );
-  }
-}
-
-class _TaskTimeBlockCurrentTimeOverlay extends StatelessWidget {
-  const _TaskTimeBlockCurrentTimeOverlay();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocSelector<
-      TaskTimeBlockBloc,
-      TaskTimeBlockState,
-      ({double? top, String? label})
-    >(
-      selector: (state) => (
-        top: state.currentTimeTop,
-        label: state.currentTimeLabel,
-      ),
-      builder: (context, data) {
-        if (data.top == null || data.label == null) {
-          return const SizedBox.shrink();
-        }
-        return TaskTimeBlockCurrentTimeLine(
-          top: data.top!,
-          label: data.label!,
         );
       },
     );

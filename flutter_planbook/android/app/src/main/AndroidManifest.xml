@@ -3,6 +3,9 @@
     <!-- Permissions for camera and microphone -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 任务提醒的通知授权和重启恢复。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 选图：系统 Photo Picker / ACTION_GET_CONTENT，无需 broad storage 权限 -->
     <!-- 存图：Android 10+ 通过 MediaStore 写入相册，无需 WRITE_EXTERNAL_STORAGE -->
     
@@ -58,6 +61,21 @@
                 <data android:scheme="wx43f0daa78129a486" />
             </intent-filter>
         </activity>
+        <!-- 定时提醒到期后由通知插件投递，设备重启或应用更新后恢复预约。 -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widget Receivers - RemoteViews 实现 -->
         <receiver
             android:name=".widget.QuadrantWidgetLargeProvider"

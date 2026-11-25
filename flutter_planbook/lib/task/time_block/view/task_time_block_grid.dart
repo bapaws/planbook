@@ -7,22 +7,39 @@ class TaskTimeBlockGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        for (var i = 0; i < TaskTimeBlockMetrics.hourLabels.length; i++)
-          Container(
-            height: TaskTimeBlockMetrics.hourHeight,
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  width: i == 0 ? 1 : 0.5,
-                ),
-              ),
-            ),
-          ),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      height: TaskTimeBlockMetrics.gridHeight,
+      child: CustomPaint(
+        painter: _HourLines(
+          Theme.of(context).colorScheme.surfaceContainerHighest,
+        ),
+      ),
     );
   }
+}
+
+class _HourLines extends CustomPainter {
+  const _HourLines(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var hour = 0; hour < TaskTimeBlockMetrics.hourLabels.length; hour++) {
+      canvas.drawRect(
+        Rect.fromLTWH(
+          0,
+          hour * TaskTimeBlockMetrics.hourHeight,
+          size.width,
+          hour == 0 ? 1 : 0.5,
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HourLines oldDelegate) => color != oldDelegate.color;
 }

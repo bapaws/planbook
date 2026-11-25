@@ -36,6 +36,12 @@ class AppPurchasesState extends Equatable {
   final bool entitlementJustGranted;
 
   bool get isPremium => kDebugMode || activeProductId != null;
+
+  /// 调试时可单独预览时间块的非会员入口。
+  bool get canUseTimeBlock =>
+      isPremium &&
+      !(kDebugMode && const bool.fromEnvironment('PLANBOOK_TIME_BLOCK_DEMO'));
+
   bool get isLifetime =>
       activeProductId?.toLowerCase().contains('lifetime') ?? false;
 

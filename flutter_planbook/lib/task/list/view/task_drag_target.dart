@@ -7,18 +7,18 @@ import 'package:sliver_tools/sliver_tools.dart';
 typedef TaskDragAccept = void Function(TaskEntity task);
 
 /// 拖入任务时的回调（需要 [DragTargetDetails]，如 drop offset）。
-typedef TaskDragAcceptWithDetails =
-    void Function(DragTargetDetails<TaskEntity> details);
+typedef TaskDragAcceptWithDetails = void Function(
+  DragTargetDetails<TaskEntity> details,
+);
 
 /// 自定义投放区域 UI（悬停高亮等）。
 ///
 /// [candidateData] 非空表示当前有任务悬停在该区域上。
-typedef TaskDragTargetBuilder =
-    Widget Function(
-      BuildContext context,
-      Widget child,
-      List<TaskEntity?> candidateData,
-    );
+typedef TaskDragTargetBuilder = Widget Function(
+  BuildContext context,
+  Widget child,
+  List<TaskEntity?> candidateData,
+);
 
 /// 通用任务投放目标。
 ///
@@ -106,7 +106,8 @@ class TaskDragTarget extends StatelessWidget {
   final TaskDragTargetBuilder? builder;
 
   /// 目标被接受后执行的业务操作，用于通知源组件是否应从列表中移除任务。
-  final TaskDragOperation operation;
+  /// 为 null 时保留源任务，例如演示模式中投放后打开会员页。
+  final TaskDragOperation? operation;
 
   @override
   Widget build(BuildContext context) {

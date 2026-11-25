@@ -15,6 +15,7 @@ import 'package:flutter_planbook/task/week/view/task_week_calendar_view.dart';
 import 'package:flutter_planbook/task/week/view/task_week_cell.dart';
 import 'package:flutter_planbook/task/week/view/task_week_first_cell.dart';
 import 'package:flutter_planbook/task/week/view/task_week_list_view.dart';
+import 'package:flutter_planbook/task/week/view/task_week_time_block_view.dart';
 import 'package:planbook_core/planbook_core.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
@@ -85,18 +86,25 @@ class _TaskWeekPage extends StatelessWidget {
         MediaQuery.of(context).orientation == Orientation.landscape;
     return AnimatedSwitcher(
       duration: Durations.medium1,
-      child: viewMode == TaskWeekViewMode.list
-          ? _buildListLayout(context)
-          : isLandscape
-          ? _buildLandscapeLayout(context)
-          : _buildPortraitLayout(context),
+      child: switch (viewMode) {
+        TaskWeekViewMode.grid =>
+          isLandscape
+              ? _buildLandscapeLayout(context)
+              : _buildPortraitLayout(context),
+        TaskWeekViewMode.list || TaskWeekViewMode.timeBlock => KeyedSubtree(
+          key: ValueKey(viewMode),
+          child: _buildLayoutWithSourcePanel(),
+        ),
+      },
     );
   }
 
-  Widget _buildListLayout(BuildContext context) {
+  Widget _buildLayoutWithSourcePanel() {
     return BlocSelector<AppPurchasesBloc, AppPurchasesState, bool>(
-      selector: (state) => state.isPremium,
-      builder: (context, isPremium) {
+      selector: (state) => viewMode == TaskWeekViewMode.timeBlock
+          ? state.canUseTimeBlock
+          : state.isPremium,
+      builder: (context, canUseView) {
         return BlocSelector<RootTaskBloc, RootTaskState, bool>(
           selector: (state) => state.showSourcePanel,
           builder: (context, showSourcePanel) {
@@ -106,11 +114,33 @@ class _TaskWeekPage extends StatelessWidget {
                     key: ValueKey('week_source_panel'),
                   )
                 : null;
+            if (viewMode == TaskWeekViewMode.timeBlock) {
+              return Column(
+                children: [
+                  _buildCalendarView(context),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: TaskWeekTimeBlockView(
+                            weekDays: weekDays,
+                            isDemo: !canUseView,
+                            hasSourcePanel: showSourcePanel,
+                          ),
+                        ),
+                        if (trailing != null) trailing,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
             return TaskWeekListView(
-              key: ValueKey(isPremium ? 'week_list_view' : 'week_list_demo'),
+              key: ValueKey(canUseView ? 'week_list_view' : 'week_list_demo'),
               weekDays: weekDays,
               trailing: trailing,
-              isDemo: !isPremium,
+              isDemo: !canUseView,
             );
           },
         );

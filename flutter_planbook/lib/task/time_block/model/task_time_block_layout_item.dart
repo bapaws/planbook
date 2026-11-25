@@ -78,6 +78,11 @@ List<TaskTimeBlockLayoutItem> buildTaskTimeBlockLayoutItems({
 
     final start = task.startAt!;
     final end = task.endAt ?? start.add(hours: 1);
+    // 截止时间可能让任务出现在当天查询里，但时间块只显示实际占用。
+    if (start.isAfter(dayEnd) ||
+        (start.isBefore(dayStart) && !end.isAfter(dayStart))) {
+      continue;
+    }
     final displayStart = start.isBefore(dayStart) ? dayStart : start;
     var displayEnd = end.isAfter(dayEnd) ? dayEnd : end;
     if (displayEnd.isBefore(displayStart)) {

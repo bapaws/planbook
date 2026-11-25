@@ -23,6 +23,7 @@ class TaskTimeBlockItem extends StatefulWidget {
     required this.dayStart,
     required this.parentWidth,
     this.isDemo = false,
+    this.isCompact = false,
     super.key,
   });
 
@@ -32,6 +33,7 @@ class TaskTimeBlockItem extends StatefulWidget {
 
   /// 是否为演示模式；演示模式下只读，点击跳转付费墙
   final bool isDemo;
+  final bool isCompact;
 
   @override
   State<TaskTimeBlockItem> createState() => _TaskTimeBlockItemState();
@@ -174,34 +176,35 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
             ),
           ),
         ),
-        // 右上角完成按钮（与列表任务同款图标）
-        Positioned(
-          top: 0,
-          right: 0,
-          child: CupertinoButton(
-            padding: EdgeInsets.zero,
-            minimumSize: const Size(_completeHitSize, _completeHitSize),
-            onPressed: _toggleCompleted,
-            child: Icon(
-              _isCompleted
-                  ? CupertinoIcons.checkmark_circle_fill
-                  : CupertinoIcons.circle,
-              size: _completeIconSize,
-              color: _isCompleted ? colorScheme.outline : colorScheme.primary,
+        // 窄列给任务标题留出空间，完成入口在任务详情中。
+        if (!widget.isCompact)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(_completeHitSize, _completeHitSize),
+              onPressed: _toggleCompleted,
+              child: Icon(
+                _isCompleted
+                    ? CupertinoIcons.checkmark_circle_fill
+                    : CupertinoIcons.circle,
+                size: _completeIconSize,
+                color: _isCompleted ? colorScheme.outline : colorScheme.primary,
+              ),
             ),
           ),
-        ),
         if (showTopHandle)
           Positioned(
             top: 0,
             left: 0,
-            right: _completeHitSize,
+            right: widget.isCompact ? 0 : _completeHitSize,
             height: handleHeight,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onVerticalDragStart: (_) => _beginResize(),
               onVerticalDragUpdate: _onTopResizeUpdate,
-              onVerticalDragEnd: (_) => _commitResize(),
+              onVerticalDragEnd: (_) => _commitResize(resizeStart: true),
               onVerticalDragCancel: _cancelResize,
               child: SizedBox(height: handleHeight),
             ),
@@ -216,7 +219,7 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
               behavior: HitTestBehavior.opaque,
               onVerticalDragStart: (_) => _beginResize(),
               onVerticalDragUpdate: _onBottomResizeUpdate,
-              onVerticalDragEnd: (_) => _commitResize(),
+              onVerticalDragEnd: (_) => _commitResize(resizeStart: false),
               onVerticalDragCancel: _cancelResize,
               child: SizedBox(height: handleHeight),
             ),
@@ -248,7 +251,9 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
 
     return Container(
       // 右侧给完成按钮留空，避免标题与按钮重叠
-      padding: const EdgeInsets.fromLTRB(5, 5, _completeHitSize, 5),
+      padding: widget.isCompact
+          ? const EdgeInsets.all(3)
+          : const EdgeInsets.fromLTRB(5, 5, _completeHitSize, 5),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
@@ -263,6 +268,8 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
           children: [
             Text(
               item.task.title,
+              maxLines: widget.isCompact ? 2 : null,
+              overflow: widget.isCompact ? TextOverflow.ellipsis : null,
               style: TextStyle(
                 fontSize: 11,
                 color: _isCompleted ? colorScheme.outline : colorScheme.primary,
@@ -271,14 +278,17 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
                     : TextDecoration.none,
               ),
             ),
-            Text(
-              timeLabel,
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w600,
-                color: _isCompleted ? colorScheme.outline : colorScheme.primary,
+            if (!widget.isCompact)
+              Text(
+                timeLabel,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                  color: _isCompleted
+                      ? colorScheme.outline
+                      : colorScheme.primary,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -363,18 +373,18 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
     );
   }
 
-  void _commitResize() {
+  void _commitResize({required bool resizeStart}) {
     if (_resizeTop == null || _resizeHeight == null) {
       _resetResizeState();
       return;
     }
 
-    final startAt = _displayStartAt();
-    final endAt = _displayEndAt();
     final task = item.task;
-
     final originalStart = task.startAt!;
     final originalEnd = task.endAt ?? originalStart.add(hours: 1);
+    // 跨天任务的显示范围按日裁切，只从拖动的一端换算时间。
+    final startAt = resizeStart ? _displayStartAt() : originalStart;
+    final endAt = resizeStart ? originalEnd : _displayEndAt();
     final changed =
         !startAt.isSame(originalStart, unit: Unit.minute) ||
         !endAt.isSame(originalEnd, unit: Unit.minute);

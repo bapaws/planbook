@@ -80,6 +80,8 @@ dependencies:
     path: packages/planbook_api
   planbook_core:
     path: packages/planbook_core
+  planbook_notification:
+    path: packages/planbook_notification
   planbook_repository:
     path: packages/planbook_repository
   planbook_widget:

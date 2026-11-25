@@ -8,6 +8,7 @@ import 'package:flutter_planbook/task/time_block/bloc/task_time_block_bloc.dart'
 import 'package:flutter_planbook/task/time_block/model/task_time_block_demo_data.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_view.dart';
 import 'package:jiffy/jiffy.dart';
+import 'package:planbook_api/entity/task_entity.dart';
 
 class TaskTimeBlockPage extends StatelessWidget {
   const TaskTimeBlockPage({
@@ -20,45 +21,70 @@ class TaskTimeBlockPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocSelector<AppPurchasesBloc, AppPurchasesState, bool>(
-      selector: (state) => state.isPremium,
-      builder: (context, isPremium) {
-        // 会员使用真实任务数据
-        if (isPremium) {
-          return TaskListBlocProvider(
-            key: ValueKey('time-block-$date'),
-            requestEvent: () => TaskListDayAllRequested(date: date),
-            child: BlocProvider(
-              create: (context) {
-                final tasks = context.read<TaskListBloc>().state.tasks;
-                return TaskTimeBlockBloc(date: date)
-                  ..add(const TaskTimeBlockStarted())
-                  ..add(TaskTimeBlockTasksUpdated(tasks));
-              },
-              child: BlocListener<TaskListBloc, TaskListState>(
-                listenWhen: (previous, current) =>
-                    previous.tasks != current.tasks,
-                listener: (context, state) {
-                  context.read<TaskTimeBlockBloc>().add(
-                    TaskTimeBlockTasksUpdated(state.tasks),
-                  );
-                },
-                child: const TaskTimeBlockView(),
-              ),
-            ),
-          );
-        }
+      selector: (state) => state.canUseTimeBlock,
+      builder: (context, isPremium) => TaskTimeBlockDayScope(
+        key: ValueKey(date.startOf(Unit.day)),
+        date: date,
+        isDemo: !isPremium,
+        child: TaskTimeBlockView(isDemo: !isPremium),
+      ),
+    );
+  }
+}
 
-        // 非会员展示演示数据（无 TaskListBloc，View 必须 isDemo: true 跳过删除监听）
-        // l10n 必须在 create 外读取：create 生命周期不能 listen InheritedWidget
-        final demoTasks = buildTaskTimeBlockDemoTasks(date, context.l10n);
-        return BlocProvider(
-          key: ValueKey('time-block-demo-$date'),
-          create: (_) => TaskTimeBlockBloc(date: date, isDemo: true)
-            ..add(const TaskTimeBlockStarted())
-            ..add(TaskTimeBlockTasksUpdated(demoTasks)),
-          child: const TaskTimeBlockView(isDemo: true),
-        );
-      },
+/// 日时间块和周时间块使用相同的任务订阅与布局状态。
+class TaskTimeBlockDayScope extends StatelessWidget {
+  const TaskTimeBlockDayScope({
+    required this.date,
+    required this.isDemo,
+    required this.child,
+    this.startClock = true,
+    this.useWeekDemo = false,
+    super.key,
+  });
+
+  final Jiffy date;
+  final bool isDemo;
+  final bool startClock;
+  final bool useWeekDemo;
+  final Widget child;
+
+  TaskTimeBlockBloc _createBloc(List<TaskEntity> tasks) {
+    final bloc = TaskTimeBlockBloc(date: date, isDemo: isDemo)
+      ..add(TaskTimeBlockTasksUpdated(tasks));
+    if (startClock) bloc.add(const TaskTimeBlockStarted());
+    return bloc;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isDemo) {
+      final demoTasks = buildTaskTimeBlockDemoTasks(
+        date,
+        context.l10n,
+        forWeek: useWeekDemo,
+      );
+      return BlocProvider(
+        create: (_) => _createBloc(demoTasks),
+        child: child,
+      );
+    }
+
+    return TaskListBlocProvider(
+      requestEvent: () => TaskListDayAllRequested(date: date),
+      child: BlocProvider(
+        create: (context) =>
+            _createBloc(context.read<TaskListBloc>().state.tasks),
+        child: BlocListener<TaskListBloc, TaskListState>(
+          listenWhen: (previous, current) => previous.tasks != current.tasks,
+          listener: (context, state) {
+            context.read<TaskTimeBlockBloc>().add(
+              TaskTimeBlockTasksUpdated(state.tasks),
+            );
+          },
+          child: child,
+        ),
+      ),
     );
   }
 }

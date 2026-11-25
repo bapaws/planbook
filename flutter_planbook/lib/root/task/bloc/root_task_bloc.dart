@@ -193,11 +193,7 @@ class RootTaskBloc extends HydratedBloc<RootTaskEvent, RootTaskState> {
     RootTaskWeekViewModeChanged event,
     Emitter<RootTaskState> emit,
   ) async {
-    final newViewMode =
-        event.weekViewMode ??
-        (state.weekViewMode == TaskWeekViewMode.grid
-            ? TaskWeekViewMode.list
-            : TaskWeekViewMode.grid);
+    final newViewMode = event.weekViewMode ?? state.weekViewMode.next;
     emit(state.copyWith(weekViewMode: newViewMode));
   }
 
