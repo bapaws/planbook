@@ -20,10 +20,12 @@ class TaskDatePickerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final maxSheetHeight = 480 + media.padding.bottom;
     return AppPageScaffold(
       borderRadius: BorderRadius.circular(16),
       constraints: BoxConstraints(
-        maxHeight: 480 + MediaQuery.of(context).padding.bottom,
+        maxHeight: maxSheetHeight,
       ),
       clipBehavior: Clip.hardEdge,
       child: Column(
@@ -42,64 +44,74 @@ class TaskDatePickerPage extends StatelessWidget {
               ),
             ],
           ),
-          TableCalendar<DateTime>(
-            firstDay: DateTime.utc(1970),
-            lastDay: DateTime.utc(2500, 12, 31),
-            focusedDay: date.dateTime,
-            startingDayOfWeek: switch (date.startOfWeek) {
-              StartOfWeek.monday => StartingDayOfWeek.monday,
-              StartOfWeek.saturday => StartingDayOfWeek.saturday,
-              StartOfWeek.sunday => StartingDayOfWeek.sunday,
-            },
-            headerStyle: const HeaderStyle(
-              leftChevronMargin: EdgeInsets.zero,
-              leftChevronPadding: EdgeInsets.fromLTRB(8, 12, 24, 12),
-              rightChevronMargin: EdgeInsets.zero,
-              rightChevronPadding: EdgeInsets.fromLTRB(24, 12, 8, 12),
-            ),
-            rangeSelectionMode: RangeSelectionMode.disabled,
-            selectedDayPredicate: (day) {
-              return date.isSame(
-                Jiffy.parseFromDateTime(day),
-                unit: Unit.day,
-              );
-            },
-            calendarStyle: CalendarStyle(
-              rangeHighlightColor: Colors.red,
-              withinRangeTextStyle: TextStyle(
-                color: Theme.of(context).primaryColor,
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom,
               ),
-              selectedTextStyle: TextStyle(
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
-              selectedDecoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              todayTextStyle: TextStyle(
-                color: Theme.of(context).colorScheme.onPrimaryContainer,
-              ),
-              todayDecoration: BoxDecoration(
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+              child: TableCalendar<DateTime>(
+                availableGestures: media.size.height < maxSheetHeight
+                    ? AvailableGestures.horizontalSwipe
+                    : AvailableGestures.all,
+                firstDay: DateTime.utc(1970),
+                lastDay: DateTime.utc(2500, 12, 31),
+                focusedDay: date.dateTime,
+                startingDayOfWeek: switch (date.startOfWeek) {
+                  StartOfWeek.monday => StartingDayOfWeek.monday,
+                  StartOfWeek.saturday => StartingDayOfWeek.saturday,
+                  StartOfWeek.sunday => StartingDayOfWeek.sunday,
+                },
+                headerStyle: const HeaderStyle(
+                  leftChevronMargin: EdgeInsets.zero,
+                  leftChevronPadding: EdgeInsets.fromLTRB(8, 12, 24, 12),
+                  rightChevronMargin: EdgeInsets.zero,
+                  rightChevronPadding: EdgeInsets.fromLTRB(24, 12, 8, 12),
                 ),
-                shape: BoxShape.circle,
+                rangeSelectionMode: RangeSelectionMode.disabled,
+                selectedDayPredicate: (day) {
+                  return date.isSame(
+                    Jiffy.parseFromDateTime(day),
+                    unit: Unit.day,
+                  );
+                },
+                calendarStyle: CalendarStyle(
+                  rangeHighlightColor: Colors.red,
+                  withinRangeTextStyle: TextStyle(
+                    color: Theme.of(context).primaryColor,
+                  ),
+                  selectedTextStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                  selectedDecoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  todayTextStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                  todayDecoration: BoxDecoration(
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                availableCalendarFormats: {
+                  CalendarFormat.week: context.l10n.today,
+                  CalendarFormat.month: context.l10n.today,
+                },
+                onDaySelected: (selectedDay, focusedDay) {
+                  final day = Jiffy.parseFromDateTime(selectedDay);
+                  onDateChanged?.call(day);
+                  context.router.maybePop(day);
+                },
+                onFormatChanged: (format) {
+                  final day = Jiffy.now();
+                  onDateChanged?.call(day);
+                  context.router.maybePop(day);
+                },
               ),
             ),
-            availableCalendarFormats: {
-              CalendarFormat.week: context.l10n.today,
-              CalendarFormat.month: context.l10n.today,
-            },
-            onDaySelected: (selectedDay, focusedDay) {
-              final day = Jiffy.parseFromDateTime(selectedDay);
-              onDateChanged?.call(day);
-              context.router.maybePop(day);
-            },
-            onFormatChanged: (format) {
-              final day = Jiffy.now();
-              onDateChanged?.call(day);
-              context.router.maybePop(day);
-            },
           ),
         ],
       ),

@@ -55,7 +55,7 @@ class _DiscoverJournalCoverPage extends StatelessWidget {
     return BlocBuilder<DiscoverCoverBloc, DiscoverCoverState>(
       builder: (context, state) {
         return AppScaffold(
-          appBar: AppBar(
+          appBar: DuoPageBar(
             forceMaterialTransparency: true,
             title: Text(
               context.l10n.discoverJournalCoverPageTitle(state.year),

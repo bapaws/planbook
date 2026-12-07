@@ -4,12 +4,14 @@ import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
 /// 列表视图每天的任务网格。
 class TaskWeekListDayTasksSliver extends StatelessWidget {
   const TaskWeekListDayTasksSliver({
+    required this.day,
     required this.colorScheme,
     required this.crossAxisCount,
     this.isDemo = false,
@@ -17,6 +19,7 @@ class TaskWeekListDayTasksSliver extends StatelessWidget {
     super.key,
   });
 
+  final Jiffy day;
   final ColorScheme colorScheme;
   final int crossAxisCount;
 
@@ -40,7 +43,18 @@ class TaskWeekListDayTasksSliver extends StatelessWidget {
 
   Widget _buildTasksGrid(BuildContext context, List<TaskEntity> tasks) {
     if (tasks.isEmpty) {
-      return const SliverToBoxAdapter(child: SizedBox(height: 64));
+      return SliverToBoxAdapter(
+        child: TaskQuickAddArea(
+          onTap: () {
+            if (isDemo) {
+              context.router.push(const AppPurchasesRoute());
+              return;
+            }
+            openTaskQuickAdd(context, dueAt: day);
+          },
+          child: const SizedBox(width: double.infinity, height: 64),
+        ),
+      );
     }
     return SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

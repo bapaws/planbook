@@ -87,47 +87,52 @@ class _AppDatePickerState extends State<AppDatePicker> {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnimatedSwitcher(
-          duration: Durations.medium1,
-          transitionBuilder: (child, animation) => SizeTransition(
-            axis: Axis.horizontal,
-            sizeFactor: animation,
-            child: FadeTransition(opacity: animation, child: child),
+        Flexible(
+          child: AnimatedSwitcher(
+            duration: Durations.medium1,
+            transitionBuilder: (child, animation) => SizeTransition(
+              axis: Axis.horizontal,
+              sizeFactor: animation,
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: mode.containsDate
+                ? Builder(
+                    builder: (context) {
+                      return CupertinoButton(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        color: widget.dateColor ?? colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                        onPressed: () {
+                          showAppDatePicker(
+                            context,
+                            minimumDate: widget.minimumDateTime,
+                            maximumDate: widget.maximumDateTime,
+                            initialDate: selectedDate,
+                            onDateChanged: widget.onDateChanged,
+                          );
+                        },
+                        child: Text(
+                          selectedDate.toLocal().yMMMd,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              widget.dateTextStyle ??
+                              textTheme.titleMedium?.copyWith(
+                                color: colorScheme.primary,
+                              ),
+                        ),
+                      );
+                    },
+                  )
+                : null,
           ),
-          child: mode.containsDate
-              ? Builder(
-                  builder: (context) {
-                    return CupertinoButton(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      minimumSize: Size.zero,
-                      color: widget.dateColor ?? colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                      onPressed: () {
-                        showAppDatePicker(
-                          context,
-                          minimumDate: widget.minimumDateTime,
-                          maximumDate: widget.maximumDateTime,
-                          initialDate: selectedDate,
-                          onDateChanged: widget.onDateChanged,
-                        );
-                      },
-                      child: Text(
-                        selectedDate.toLocal().yMMMd,
-                        style:
-                            widget.dateTextStyle ??
-                            textTheme.titleMedium?.copyWith(
-                              color: colorScheme.primary,
-                            ),
-                      ),
-                    );
-                  },
-                )
-              : null,
         ),
         AnimatedSwitcher(
           duration: Durations.medium1,

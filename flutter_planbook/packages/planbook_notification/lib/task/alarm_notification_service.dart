@@ -15,8 +15,9 @@ import 'package:planbook_notification/task/task_alarm_scheduler.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-const AndroidScheduleMode _androidScheduleMode =
+const AndroidScheduleMode _inexactMode =
     AndroidScheduleMode.inexactAllowWhileIdle;
+const _taskAlarmChannel = MethodChannel('planbook/task_alarm');
 
 /// 为任务的 [EventAlarm] 调度本地通知，在闹钟触发时提醒用户。
 ///
@@ -42,6 +43,8 @@ class AlarmNotificationService implements TaskAlarmScheduler {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  bool _useSystemAlarm = false;
+  bool _refreshAndroidAtStartup = true;
   Future<void>? _initializing;
   Future<AlarmReservationReconciler>? _reconciler;
   Future<List<Task>> Function()? _loadTasks;
@@ -59,10 +62,12 @@ class AlarmNotificationService implements TaskAlarmScheduler {
     required Future<List<Task>> Function() loadTasks,
     required Future<Task?> Function(String) loadTask,
     required String? Function() account,
+    bool useSystemAlarm = false,
   }) {
     _loadTasks = loadTasks;
     _loadTask = loadTask;
     _account = account;
+    _useSystemAlarm = useSystemAlarm;
   }
 
   bool get _supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
@@ -226,30 +231,88 @@ class AlarmNotificationService implements TaskAlarmScheduler {
 
   Future<void> _performAll(String? account, {String? excludedTaskId}) async {
     _validate(account);
-    final reconciler = await _getReconciler();
     final tasks = await _loadTasks!();
     _validate(account);
-    final plans = await _plans(
+    await _reconcileTasks(
       tasks.where((t) => t.id != excludedTaskId).toList(),
-    );
-    await reconciler.reconcile(
-      plans,
+      account: account,
       full: true,
       scopes: {},
-      validate: () => _validate(account),
     );
   }
 
-  Future<List<AlarmPlan>> _plans(List<Task> tasks) => compute(
-    buildAlarmPlans,
-    (
-      tasks: tasks.map((task) => task.toJson()).toList(),
-      now: DateTime.now().millisecondsSinceEpoch,
-      zone: tz.local.name,
-      isAndroid: Platform.isAndroid,
-    ),
-    debugLabel: 'task-alarm-plans',
-  );
+  Future<AndroidScheduleMode?> _androidMode() async {
+    if (!Platform.isAndroid) return null;
+    if (_useSystemAlarm) {
+      try {
+        final android = _plugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >();
+        if (await android?.canScheduleExactNotifications() ?? false) {
+          return AndroidScheduleMode.alarmClock;
+        }
+      } on PlatformException {
+        // 旧系统或厂商接口不可用时继续提供普通提醒。
+      }
+    }
+    return _inexactMode;
+  }
+
+  Future<void> _reconcileTasks(
+    List<Task> tasks, {
+    required String? account,
+    required bool full,
+    required Set<String> scopes,
+  }) async {
+    final reconciler = await _getReconciler();
+    final serialized = tasks.map((task) => task.toJson()).toList();
+    final refresh = Platform.isAndroid && full && _refreshAndroidAtStartup;
+    final mode = await _androidMode();
+
+    Future<void> reconcile(AndroidScheduleMode? scheduleMode) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final plans = await compute(
+        buildAlarmPlans,
+        (
+          tasks: serialized,
+          now: now,
+          zone: tz.local.name,
+          androidScheduleMode: scheduleMode,
+        ),
+        debugLabel: 'task-alarm-plans',
+      );
+      await reconciler.reconcile(
+        plans,
+        full: full,
+        scopes: scopes,
+        validate: () => _validate(account),
+        refreshFuture: refresh,
+        keepPending: !Platform.isAndroid || serialized.isEmpty
+            ? null
+            : (pending) {
+                if (pending.isEmpty) return Future.value(<String>{});
+                return compute(
+                  validPendingAlarmKeys,
+                  (tasks: serialized, pending: pending, now: now),
+                  debugLabel: 'task-alarms-pending-delivery',
+                );
+              },
+      );
+    }
+
+    try {
+      await reconcile(mode);
+    } on PlatformException catch (error) {
+      // 系统权限可能在检查与实际排程之间被撤销，沿用原通知 ID 重新提交。
+      if (mode != AndroidScheduleMode.alarmClock ||
+          error.code != 'exact_alarms_not_permitted') {
+        rethrow;
+      }
+      await reconcile(_inexactMode);
+    }
+    if (refresh) _refreshAndroidAtStartup = false;
+  }
 
   @override
   Future<void> scheduleForTask(Task task) {
@@ -283,14 +346,13 @@ class AlarmNotificationService implements TaskAlarmScheduler {
           task != null && task.userId == account && task.deletedAt == null
           ? [task]
           : <Task>[];
-      final plans = await _plans(tasks);
-      await reconciler.reconcile(
-        plans,
+      await _reconcileTasks(
+        tasks,
+        account: account,
         full: false,
         scopes: {
           jsonEncode([account, taskId]),
         },
-        validate: () => _validate(account),
       );
     },
   );
@@ -319,8 +381,20 @@ class AlarmNotificationService implements TaskAlarmScheduler {
       tz.TZDateTime.from(date, tz.local),
       details,
       payload: plan.payload,
-      androidScheduleMode: _androidScheduleMode,
+      androidScheduleMode: plan.androidScheduleMode ?? _inexactMode,
     );
+    if (plan.androidScheduleMode == AndroidScheduleMode.alarmClock) {
+      try {
+        await _taskAlarmChannel.invokeMethod<bool>('setAlarmClockEntry', {
+          'id': id,
+          'epochMillis': plan.at,
+        });
+      } on PlatformException {
+        // 状态栏入口设置失败时，插件已登记的系统闹钟仍会尝试投递。
+      } on MissingPluginException {
+        // 独立引擎没有应用的原生入口时，保留插件登记的闹钟。
+      }
+    }
   }
 }
 
@@ -328,7 +402,7 @@ typedef AlarmPlanInput = ({
   List<Map<String, dynamic>> tasks,
   int now,
   String zone,
-  bool isAndroid,
+  AndroidScheduleMode? androidScheduleMode,
 });
 
 /// 纯计算可在工作 isolate 执行；保留原 60 天、最多 50 个实例的预约范围。
@@ -344,24 +418,11 @@ List<AlarmPlan> buildAlarmPlans(AlarmPlanInput input) {
     final days = task.recurrenceRule == null
         ? [start]
         : RecurrenceRuleCalculator.generateOccurrences(
-                rule: task.recurrenceRule!,
-                startDate: start,
-                rangeStart: now.startOf(Unit.day),
-                rangeEnd: now.add(days: 60),
-              )
-              .take(50)
-              .map(
-                (day) => task.isAllDay
-                    ? day.startOf(Unit.day)
-                    : day
-                          .startOf(Unit.day)
-                          .add(
-                            hours: start.hour,
-                            minutes: start.minute,
-                            seconds: start.second,
-                          ),
-              )
-              .toList();
+            rule: task.recurrenceRule!,
+            startDate: start,
+            rangeStart: now.startOf(Unit.day),
+            rangeEnd: now.add(days: 60),
+          ).take(50).map((day) => _occurrenceStart(day, task, start)).toList();
     for (final occurrence in days) {
       final duplicates = <String, int>{};
       for (final alarm in task.alarms) {
@@ -390,6 +451,7 @@ List<AlarmPlan> buildAlarmPlans(AlarmPlanInput input) {
             scope: jsonEncode([task.userId, task.id]),
             title: task.title,
             at: millis,
+            androidScheduleMode: input.androidScheduleMode,
             payload: jsonEncode({
               'v': 1,
               'key': key,
@@ -398,8 +460,8 @@ List<AlarmPlan> buildAlarmPlans(AlarmPlanInput input) {
               'zone': input.zone,
               // Android 插件的待触发列表来自缓存。调度模式纳入比较，
               // 让旧预约沿用原 ID 重新提交给系统。
-              if (input.isAndroid)
-                'androidScheduleMode': _androidScheduleMode.name,
+              if (input.androidScheduleMode case final mode?)
+                'androidScheduleMode': mode.name,
             }),
           ),
         );
@@ -407,4 +469,95 @@ List<AlarmPlan> buildAlarmPlans(AlarmPlanInput input) {
     }
   }
   return plans;
+}
+
+Jiffy _occurrenceStart(Jiffy day, Task task, Jiffy start) {
+  final midnight = day.startOf(Unit.day);
+  return task.isAllDay
+      ? midnight
+      : midnight.add(
+          hours: start.hour,
+          minutes: start.minute,
+          seconds: start.second,
+        );
+}
+
+/// 校验已到点但仍在 Android 待投递列表里的预约，避免重排时取消有效提醒。
+Set<String> validPendingAlarmKeys(
+  ({
+    List<Map<String, dynamic>> tasks,
+    Map<String, String> pending,
+    int now,
+  })
+  input,
+) {
+  final tasks = {
+    for (final json in input.tasks) json['id']: Task.fromJson(json),
+  };
+  final kept = <String>{};
+  for (final entry in input.pending.entries) {
+    if (_decodeAlarmJson(entry.value) case {
+      'v': 1,
+      'key': final String key,
+      'at': final int at,
+    } when key == entry.key && at <= input.now) {
+      if (_matchesPendingAlarm(tasks, key, at)) kept.add(key);
+    }
+  }
+  return kept;
+}
+
+bool _matchesPendingAlarm(Map<Object?, Task> tasks, String key, int at) {
+  if (_decodeAlarmJson(key) case [
+    final String? account,
+    final String id,
+    final String occurrenceKey,
+    final String configuration,
+    final int ordinal,
+  ]) {
+    final task = tasks[id];
+    if (task == null || task.deletedAt != null || task.userId != account) {
+      return false;
+    }
+    final start = task.startAt ?? task.dueAt;
+    final date = DateTime.tryParse(occurrenceKey);
+    if (start == null || date == null || ordinal < 0) return false;
+    final occurrence = Jiffy.parseFromDateTime(date.toLocal());
+    if (!_matchesOccurrence(task, start, occurrence)) return false;
+    final alarms = task.alarms
+        .where((alarm) => jsonEncode(alarm.toJson()) == configuration)
+        .skip(ordinal);
+    return alarms.firstOrNull
+            ?.resolveTriggerTime(occurrence, isAllDay: task.isAllDay)
+            ?.dateTime
+            .millisecondsSinceEpoch ==
+        at;
+  }
+  return false;
+}
+
+bool _matchesOccurrence(Task task, Jiffy start, Jiffy occurrence) {
+  final rule = task.recurrenceRule;
+  if (rule == null) return start.dateTime.isAtSameMomentAs(occurrence.dateTime);
+  final dates = RecurrenceRuleCalculator.generateOccurrences(
+    rule: rule,
+    startDate: start,
+    rangeStart: occurrence.startOf(Unit.day),
+    rangeEnd: occurrence.endOf(Unit.day),
+  );
+  return dates.any(
+    (day) => _occurrenceStart(
+      day,
+      task,
+      start,
+    ).dateTime.isAtSameMomentAs(occurrence.dateTime),
+  );
+}
+
+Object? _decodeAlarmJson(String value) {
+  try {
+    return jsonDecode(value);
+  } on FormatException {
+    return null;
+  }
 }

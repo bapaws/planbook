@@ -1,10 +1,10 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/view/app_calendar_view.dart';
 import 'package:flutter_planbook/root/discover/bloc/root_discover_bloc.dart';
 import 'package:flutter_planbook/root/home/bloc/root_home_bloc.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/root/task/model/root_task_tab.dart';
 import 'package:flutter_planbook/task/focus/view/open_period_note_editor.dart';
@@ -13,6 +13,7 @@ import 'package:flutter_planbook/task/list/view/task_drag_target.dart';
 import 'package:flutter_planbook/task/list/view/task_list_bloc_provider.dart';
 import 'package:flutter_planbook/task/list/view/task_list_header.dart';
 import 'package:flutter_planbook/task/list/view/task_list_view.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/priority/view/task_priority_page.dart';
 import 'package:flutter_planbook/task/source/bloc/task_source_bloc.dart';
 import 'package:flutter_planbook/task/source/model/task_source_panel_type.dart';
@@ -28,38 +29,19 @@ class TaskTodayPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 侧栏 BLoC 放在 Today builder 外，避免任务计数等更新触发重建时被重新 create，
-    // 从而把用户选的「某日/全天」重置成当天全天。
+    // 保留侧栏 BLoC，避免日视图更新时重置用户选中的来源。
     return BlocProvider(
-      create: (context) {
-        final todayDate = context.read<TaskTodayBloc>().state.date;
-        final bloc =
-            TaskSourcePanelBloc(
-              tasksRepository: context.read(),
-              tagsRepository: context.read(),
-              taskActionService: context.read(),
-            )..add(
-              TaskSourcePanelLoaded(
-                isCompleted: context.read<RootTaskBloc>().isCompleted,
-                selectedTagIds: context
-                    .read<RootTaskBloc>()
-                    .state
-                    .selectedTagIds,
-              ),
-            );
-        if (context.read<RootTaskBloc>().state.dayViewType ==
-            RootTaskViewType.timeBlock) {
-          bloc.add(
-            TaskSourcePanelSourceChanged(
-              TaskSourcePanelDate(
-                todayDate,
-                filter: TaskSourcePanelDateFilter.allDay,
-              ),
+      create: (context) =>
+          TaskSourcePanelBloc(
+            tasksRepository: context.read(),
+            tagsRepository: context.read(),
+            taskActionService: context.read(),
+          )..add(
+            TaskSourcePanelLoaded(
+              isCompleted: context.read<RootTaskBloc>().isCompleted,
+              selectedTagIds: context.read<RootTaskBloc>().state.selectedTagIds,
             ),
-          );
-        }
-        return bloc;
-      },
+          ),
       child: BlocBuilder<TaskTodayBloc, TaskTodayState>(
         // 计数仍由原订阅更新；日历和列表布局不使用 taskCounts，
         // 不因计数结果到达而把整块日视图再次构建。
@@ -102,56 +84,27 @@ class TaskTodayPage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: MultiBlocListener(
-                  listeners: [
-                    BlocListener<TaskTodayBloc, TaskTodayState>(
-                      listenWhen: (previous, current) =>
-                          !previous.date.isSame(current.date, unit: Unit.day),
-                      listener: (context, state) {
-                        final sourceType = context
-                            .read<TaskSourcePanelBloc>()
-                            .state
-                            .sourceType;
-                        // 与旧 AllDay 行为一致：仅「全天」源跟随主日历，
-                        // 「全部 / 非全天」是用户钉住的日期，不覆盖。
-                        if (sourceType is TaskSourcePanelDate &&
-                            sourceType.filter ==
-                                TaskSourcePanelDateFilter.allDay) {
-                          context.read<TaskSourcePanelBloc>().add(
-                            TaskSourcePanelSourceChanged(
-                              TaskSourcePanelDate(
-                                state.date,
-                                filter: TaskSourcePanelDateFilter.allDay,
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    BlocListener<RootTaskBloc, RootTaskState>(
-                      listenWhen: (previous, current) =>
-                          previous.dayViewType != current.dayViewType &&
-                          current.dayViewType == RootTaskViewType.timeBlock &&
-                          previous.showSourcePanel == false &&
-                          current.showSourcePanel == true,
-                      listener: (context, state) {
-                        // 仅默认收集箱时才切到「当天全天」，不覆盖用户已选日期源
-                        final sourceType = context
-                            .read<TaskSourcePanelBloc>()
-                            .state
-                            .sourceType;
-                        if (sourceType is! TaskSourcePanelInbox) return;
-                        context.read<TaskSourcePanelBloc>().add(
-                          TaskSourcePanelSourceChanged(
-                            TaskSourcePanelDate(
-                              context.read<TaskTodayBloc>().state.date,
-                              filter: TaskSourcePanelDateFilter.allDay,
-                            ),
+                child: BlocListener<TaskTodayBloc, TaskTodayState>(
+                  listenWhen: (previous, current) =>
+                      !previous.date.isSame(current.date, unit: Unit.day),
+                  listener: (context, state) {
+                    final sourceType = context
+                        .read<TaskSourcePanelBloc>()
+                        .state
+                        .sourceType;
+                    // 用户选中的「全天」源继续跟随主日历。
+                    if (sourceType is TaskSourcePanelDate &&
+                        sourceType.filter == TaskSourcePanelDateFilter.allDay) {
+                      context.read<TaskSourcePanelBloc>().add(
+                        TaskSourcePanelSourceChanged(
+                          TaskSourcePanelDate(
+                            state.date,
+                            filter: TaskSourcePanelDateFilter.allDay,
                           ),
-                        );
-                      },
-                    ),
-                  ],
+                        ),
+                      );
+                    }
+                  },
                   child: BlocBuilder<RootTaskBloc, RootTaskState>(
                     buildWhen: (previous, current) =>
                         previous.dayViewType != current.dayViewType ||
@@ -267,11 +220,15 @@ class _TaskTodayListPage extends StatelessWidget {
       selector: (state) => state.selectedTagIds,
       builder: (context, selectedTagIds) {
         return BlocSelector<RootHomeBloc, RootHomeState, List<TagEntity>>(
-          selector: (state) => state.topLevelTags,
+          selector: (state) => state.tags,
           builder: (context, tags) {
-            final filteredTags = selectedTagIds.isEmpty
-                ? tags
-                : tags.where((t) => selectedTagIds.contains(t.id)).toList();
+            final filteredTags = tags
+                .where(
+                  (tag) => selectedTagIds.isEmpty
+                      ? tag.parentId == null
+                      : selectedTagIds.contains(tag.id),
+                )
+                .toList();
             // 仅选中一个标签时，空白区投放归属该标签；否则归属「无标签」日列表。
             final blankDropTag =
                 filteredTags.length == 1 && selectedTagIds.isNotEmpty
@@ -281,7 +238,11 @@ class _TaskTodayListPage extends StatelessWidget {
               slivers: [
                 if (selectedTagIds.isEmpty) _buildTaskList(context),
                 for (final tag in filteredTags)
-                  _buildTaskList(context, tag: tag),
+                  _buildTaskList(
+                    context,
+                    tag: tag,
+                    showEmptyHeader: selectedTagIds.isNotEmpty,
+                  ),
                 _buildBlankDropSliver(context, tag: blankDropTag),
               ],
             );
@@ -294,7 +255,9 @@ class _TaskTodayListPage extends StatelessWidget {
   /// 列表内容不足一屏时，剩余空白仍可接收拖放。
   Widget _buildBlankDropSliver(BuildContext context, {TagEntity? tag}) {
     final bottomInset =
-        16 + kRootBottomBarHeight + MediaQuery.of(context).padding.bottom;
+        16 +
+        duoBottomBarReserve(context) +
+        MediaQuery.of(context).padding.bottom;
     return TaskListBlocProvider(
       key: ValueKey('blank-drop-${tag?.id ?? 'day'}'),
       requestEvent: () => TaskListRequested(
@@ -325,7 +288,13 @@ class _TaskTodayListPage extends StatelessWidget {
                     _scheduleTaskToList(context, task, tag: tag),
                 child: Padding(
                   padding: EdgeInsets.only(bottom: bottomInset),
-                  child: const SizedBox.expand(),
+                  child: TaskQuickAddArea(
+                    onTap: () => openTaskQuickAdd(
+                      context,
+                      dueAt: context.read<TaskTodayBloc>().state.date,
+                      tags: tag == null ? null : [tag],
+                    ),
+                  ),
                 ),
               ),
             );
@@ -335,7 +304,11 @@ class _TaskTodayListPage extends StatelessWidget {
     );
   }
 
-  Widget _buildTaskList(BuildContext context, {TagEntity? tag}) {
+  Widget _buildTaskList(
+    BuildContext context, {
+    TagEntity? tag,
+    bool showEmptyHeader = false,
+  }) {
     return TaskListBlocProvider(
       key: tag != null ? ValueKey(tag.id) : const ValueKey('no-tag'),
       requestEvent: () => TaskListRequested(
@@ -358,7 +331,19 @@ class _TaskTodayListPage extends StatelessWidget {
         child: BlocBuilder<TaskListBloc, TaskListState>(
           builder: (context, state) => TaskListView(
             tasks: state.tasks,
-            header: tag != null ? TaskListHeader(tag: tag) : null,
+            showEmptyHeader: showEmptyHeader,
+            header: tag == null
+                ? null
+                : TaskListHeader(
+                    tag: tag,
+                    trailing: TaskQuickAddButton(
+                      onPressed: () => openTaskQuickAdd(
+                        context,
+                        dueAt: context.read<TaskTodayBloc>().state.date,
+                        tags: [tag],
+                      ),
+                    ),
+                  ),
             targetDay: state.date,
             onWillAcceptDropped: (details) =>
                 _wouldScheduleTaskToList(context, details.data, tag: tag),

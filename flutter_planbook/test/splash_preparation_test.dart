@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/bloc/app_bloc.dart';
 import 'package:flutter_planbook/app/model/app_seed_colors.dart';
 import 'package:flutter_planbook/app/splash/cubit/splash_cubit.dart';
@@ -26,11 +27,14 @@ class _Users extends Mock implements UsersRepository {}
 class _User extends Mock implements UserEntity {}
 
 void main() {
+  final purchases = _Purchases();
   setUpAll(() {
     registerFallbackValue(Jiffy.now());
-    final purchases = _Purchases();
-    when(() => purchases.isPremium).thenAnswer((_) async => true);
     AppPurchases.instance = purchases;
+  });
+  setUp(() {
+    reset(purchases);
+    when(() => purchases.isPremium).thenAnswer((_) async => true);
   });
 
   for (final failsEarly in [false, true]) {
@@ -96,5 +100,83 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  for (final timesOut in [false, true]) {
+    testWidgets('会员检查失败或超时仍进入首页（超时：$timesOut）', (tester) async {
+      final users = _Users();
+      final user = _User();
+      when(() => user.id).thenReturn('user');
+      when(() => users.user).thenReturn(user);
+      when(() => users.userProfile).thenReturn(
+        const UserProfileEntity(id: 'user', launchCount: 4),
+      );
+      final pending = Completer<bool>();
+      when(() => purchases.isPremium).thenAnswer(
+        (_) =>
+            timesOut ? pending.future : Future<bool>.error(StateError('不可用')),
+      );
+      final tasks = _Tasks();
+      when(() => tasks.prepareForHome(date: any(named: 'date'))).thenAnswer(
+        (_) async {},
+      );
+      final appBloc = _AppBloc();
+      when(() => appBloc.state).thenReturn(
+        const AppState(
+          darkMode: null,
+          seedColor: AppSeedColors.green,
+          isInitialized: true,
+        ),
+      );
+      when(() => appBloc.stream).thenAnswer((_) => const Stream.empty());
+
+      final router = RootStackRouter.build(
+        routes: [
+          NamedRouteDef(
+            name: SplashRoute.name,
+            path: '/',
+            builder: (_, _) => const SplashPage(),
+          ),
+          NamedRouteDef(
+            name: RootHomeRoute.name,
+            path: '/home',
+            builder: (_, _) => const Scaffold(body: Text('已进入首页')),
+          ),
+          NamedRouteDef(
+            name: AppPurchasesRoute.name,
+            path: '/purchases',
+            builder: (_, _) => const Scaffold(body: Text('会员付费页')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        RepositoryProvider.value(
+          value: StartupPreparationCoordinator(
+            tasksRepository: tasks,
+            usersRepository: users,
+          ),
+          child: RepositoryProvider<UsersRepository>.value(
+            value: users,
+            child: BlocProvider<AppBloc>.value(
+              value: appBloc,
+              child: MaterialApp.router(
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                routerConfig: router.config(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('已进入首页'), findsOneWidget);
+      expect(find.text('会员付费页'), findsNothing);
+      if (timesOut) pending.complete(true);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    });
   }
 }

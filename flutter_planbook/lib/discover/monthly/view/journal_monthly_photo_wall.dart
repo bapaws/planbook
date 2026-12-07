@@ -39,10 +39,13 @@ class JournalMonthlyPhotoWall extends StatelessWidget {
         final image = images[index];
         return ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: AppNetworkImage(
-            url: image.image,
-            width: double.infinity,
-            height: double.infinity,
+          child: LayoutBuilder(
+            builder: (context, constraints) => AppNetworkImage(
+              url: image.image,
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              thumbnail: true,
+            ),
           ),
         );
       },

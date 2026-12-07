@@ -140,6 +140,26 @@ class Notes extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// 日记图片的本地附件。云端仍用有序链接数组兼容旧客户端。
+@DataClassName('NoteAttachment')
+@TableIndex(name: 'note_attachments_note_idx', columns: {#noteId})
+class NoteAttachments extends Table {
+  TextColumn get url => text()();
+  TextColumn get userId => text()();
+  TextColumn get noteId => text().nullable().references(
+    Notes,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get position => integer().nullable()();
+  IntColumn get width => integer().nullable()();
+  IntColumn get height => integer().nullable()();
+  BoolColumn get uploaded => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {url};
+}
+
 /// 标签表（支持多级标签，一级标签可作为分类，二级及以下作为标签）
 class Tags extends Table {
   TextColumn get id => text().clientDefault(() => _uuid.v4())();
@@ -328,6 +348,10 @@ class TaskOccurrences extends Table {
 /// 同步 Outbox 表（待同步变更队列）
 ///
 /// 所有业务写操作通过 DatabaseApi 自动写入此表，SyncEngine 后台排空到 Supabase。
+@TableIndex(
+  name: 'sync_outbox_record_table_idx',
+  columns: {#recordId, #targetTable, #id},
+)
 class SyncOutbox extends Table {
   IntColumn get id => integer().autoIncrement()();
 
@@ -366,6 +390,7 @@ class SyncOutbox extends Table {
   tables: [
     Tasks,
     Notes,
+    NoteAttachments,
     Tags,
     NoteTags,
     TaskTags,
@@ -384,7 +409,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration {
@@ -399,6 +424,21 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 3) {
           await m.createTable(syncOutbox);
+        }
+        if (from < 4) {
+          await m.createTable(noteAttachments);
+          await m.createIndex(noteAttachmentsNoteIdx);
+          await m.createIndex(syncOutboxRecordTableIdx);
+          // 旧同步器可能已确认新快照，却仍保留退避中的旧快照。
+          await customStatement('''
+            UPDATE sync_outbox SET synced_at = (
+              SELECT MAX(newer.synced_at) FROM sync_outbox AS newer
+              WHERE newer.record_id = sync_outbox.record_id
+                AND newer.table_name = sync_outbox.table_name
+                AND newer.id > sync_outbox.id
+            )
+            WHERE synced_at IS NULL AND table_name IN ('notes', 'note_tags')
+          ''');
         }
       },
     );

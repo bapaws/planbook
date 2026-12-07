@@ -10,7 +10,6 @@ import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/mine/phone/cubit/mine_phone_cubit.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class MinePhonePage extends StatelessWidget {
@@ -115,12 +114,12 @@ class _MinePhonePageState extends State<_MinePhonePage> {
     final l10n = context.l10n;
 
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.changePhone),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,

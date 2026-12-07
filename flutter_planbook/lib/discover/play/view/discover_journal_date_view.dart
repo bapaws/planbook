@@ -51,6 +51,7 @@ class DiscoverJournalDateView extends StatelessWidget {
       },
       child: Text(
         date.toLocal().yMMMd,
+        textAlign: TextAlign.center,
         style: textTheme.titleMedium?.copyWith(
           color: colorScheme.primary,
         ),

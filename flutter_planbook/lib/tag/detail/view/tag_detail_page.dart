@@ -8,10 +8,10 @@ import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/tag/detail/bloc/tag_detail_bloc.dart';
 import 'package:flutter_planbook/tag/detail/view/tag_detail_view.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_api/entity/tag_entity.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 @RoutePage()
@@ -60,9 +60,9 @@ class _TagDetailPage extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: AppScaffold(
-        appBar: AppBar(
+        appBar: DuoPageBar(
           forceMaterialTransparency: true,
-          leading: const NavigationBarBackButton(),
+          leading: const DuoPageBackButton(),
           titleSpacing: 0,
           title: BlocSelector<TagDetailBloc, TagDetailState, TagEntity>(
             selector: (state) => state.tag,
@@ -89,6 +89,22 @@ class _TagDetailPage extends StatelessWidget {
             },
           ),
           actions: [
+            Builder(
+              builder: (context) {
+                final controller = DefaultTabController.of(context);
+                return ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, _) => controller.index == 0
+                      ? TaskQuickAddButton(
+                          onPressed: () => openTaskQuickAdd(
+                            context,
+                            tags: [context.read<TagDetailBloc>().state.tag],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                );
+              },
+            ),
             PullDownButton(
               itemBuilder: (context) {
                 final theme = Theme.of(context);

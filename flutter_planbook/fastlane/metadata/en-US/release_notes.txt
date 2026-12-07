@@ -1,8 +1,7 @@
-What's New:
-- Brand-new page-turning diary book
-- Faster startup and performance improvements
-- Fixed some known issues
-
+What's new:
+• New weekly time-block view
+• Quickly add tasks.
 Recent updates:
-- New Week view widget
-- New Time Block widget
+• Brand-new page-turning diary book
+• New Week view widget
+• New Time Block widget

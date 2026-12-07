@@ -1,6 +1,8 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_planbook/core/view/app_bottom_sheet_media.dart';
 import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:planbook_core/planbook_core.dart';
@@ -17,80 +19,92 @@ Future<bool?> showColorPicker(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (_) {
+    builder: (context) {
       return ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.8,
         ),
-        child: Column(
-          children: [
-            AppBar(
-              forceMaterialTransparency: true,
-              title: Text(context.l10n.selectColor),
-              leading: const NavigationBarBackButton(),
-              actions: [
-                CupertinoButton(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  child: Text(context.l10n.save),
+        child: AppBottomSheetMedia(
+          child: DuoPageContent(
+            child: Column(
+              children: [
+                AppBar(
+                  forceMaterialTransparency: true,
+                  title: Text(context.l10n.selectColor),
+                  leading: const NavigationBarBackButton(),
+                  actions: [
+                    CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      onPressed: () {
+                        Navigator.pop(context, true);
+                      },
+                      child: Text(context.l10n.save),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: ColorPicker(
+                      // Use the dialogPickerColor as start and active color.
+                      color: color ?? Colors.red,
+                      // Update the dialogPickerColor using the callback.
+                      onColorChanged: onColorChanged,
+                      borderRadius: 20,
+                      spacing: 6,
+                      runSpacing: 6,
+                      wheelDiameter: 200,
+                      columnSpacing: 32,
+                      toolbarSpacing: 12,
+                      wheelSquarePadding: 4,
+                      // subheading: Text(
+                      //   'Select color shade',
+                      //   style: Theme.of(context).textTheme.titleSmall,
+                      // ),
+                      // wheelSubheading: Text(
+                      //   'Selected color and its shades',
+                      //   style: Theme.of(context).textTheme.titleSmall,
+                      // ),
+                      // showMaterialName: true,
+                      // showColorName: true,
+                      // showColorCode: true,
+                      copyPasteBehavior: const ColorPickerCopyPasteBehavior(
+                        editFieldCopyButton: false,
+                        editUsesParsedPaste: false,
+                      ),
+                      enableTooltips: false,
+                      materialNameTextStyle: Theme.of(context)
+                          .textTheme
+                          .bodySmall,
+                      colorNameTextStyle: Theme.of(context).textTheme.bodySmall,
+                      colorCodeTextStyle: Theme.of(context).textTheme.bodySmall,
+                      pickersEnabled: const <ColorPickerType, bool>{
+                        ColorPickerType.both: false,
+                        ColorPickerType.primary: true,
+                        ColorPickerType.accent: true,
+                        ColorPickerType.bw: false,
+                        ColorPickerType.custom: false,
+                        ColorPickerType.wheel: true,
+                      },
+                      // customColorSwatchesAndNames: colorsNameMap,
+                    ),
+                  ),
                 ),
               ],
             ),
-            ColorPicker(
-              // Use the dialogPickerColor as start and active color.
-              color: color ?? Colors.red,
-              // Update the dialogPickerColor using the callback.
-              onColorChanged: onColorChanged,
-              borderRadius: 20,
-              spacing: 6,
-              runSpacing: 6,
-              wheelDiameter: 200,
-              columnSpacing: 32,
-              toolbarSpacing: 12,
-              wheelSquarePadding: 4,
-              // subheading: Text(
-              //   'Select color shade',
-              //   style: Theme.of(context).textTheme.titleSmall,
-              // ),
-              // wheelSubheading: Text(
-              //   'Selected color and its shades',
-              //   style: Theme.of(context).textTheme.titleSmall,
-              // ),
-              // showMaterialName: true,
-              // showColorName: true,
-              // showColorCode: true,
-              copyPasteBehavior: const ColorPickerCopyPasteBehavior(
-                editFieldCopyButton: false,
-                editUsesParsedPaste: false,
-              ),
-              enableTooltips: false,
-              materialNameTextStyle: Theme.of(context).textTheme.bodySmall,
-              colorNameTextStyle: Theme.of(context).textTheme.bodySmall,
-              colorCodeTextStyle: Theme.of(context).textTheme.bodySmall,
-              pickersEnabled: const <ColorPickerType, bool>{
-                ColorPickerType.both: false,
-                ColorPickerType.primary: true,
-                ColorPickerType.accent: true,
-                ColorPickerType.bw: false,
-                ColorPickerType.custom: false,
-                ColorPickerType.wheel: true,
-              },
-              // customColorSwatchesAndNames: colorsNameMap,
-            ),
-          ],
+          ),
         ),
       );
     },
   );
 }
 
-typedef ColorSchemeChanged =
-    void Function(
-      ColorScheme light,
-      ColorScheme dark,
-    );
+typedef ColorSchemeChanged = void Function(
+  ColorScheme light,
+  ColorScheme dark,
+);
 
 Future<bool?> showColorSchemePicker(
   BuildContext context, {
@@ -114,10 +128,12 @@ Future<bool?> showColorSchemePicker(
           borderRadius: BorderRadius.circular(16),
         ),
         clipBehavior: Clip.hardEdge,
-        child: AppPageScaffold(
-          child: ColorSchemePicker(
-            seedColor: seedColor ?? Colors.red,
-            onColorSchemeChanged: onColorSchemeChanged,
+        child: AppBottomSheetMedia(
+          child: AppPageScaffold(
+            child: ColorSchemePicker(
+              seedColor: seedColor ?? Colors.red,
+              onColorSchemeChanged: onColorSchemeChanged,
+            ),
           ),
         ),
       );

@@ -37,9 +37,11 @@ android {
             dimension = "channel"
             // cloud 渠道保留 REQUEST_INSTALL_PACKAGES（自更新安装），不在此处声明，由 install_plugin 合并
         }
-        create("store") {
+        create("play") {
             dimension = "channel"
-            // store 渠道通过 src/store/AndroidManifest.xml 移除 REQUEST_INSTALL_PACKAGES
+        }
+        create("cnstore") {
+            dimension = "channel"
         }
     }
 

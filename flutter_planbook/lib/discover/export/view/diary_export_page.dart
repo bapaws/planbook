@@ -93,7 +93,7 @@ class _DiaryExportViewState extends State<_DiaryExportView> {
     final canExport = !_preparing && selectedIndexes.isNotEmpty;
 
     return AppScaffold(
-      appBar: AppBar(title: Text(l10n.diaryExportTitle)),
+      appBar: DuoPageBar(title: Text(l10n.diaryExportTitle)),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

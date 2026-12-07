@@ -12,6 +12,7 @@ export 'database/list_converter.dart';
 export 'database/note_type.dart';
 export 'database/recurrence_rule.dart';
 export 'database/task_priority.dart';
+export 'entity/note_attachment_reference.dart';
 export 'entity/note_entity.dart';
 export 'entity/note_image_entity.dart';
 export 'entity/tag_entity.dart';

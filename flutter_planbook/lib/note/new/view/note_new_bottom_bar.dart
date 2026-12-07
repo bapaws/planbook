@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/purchases/bloc/app_purchases_bloc.dart';
+import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/note/new/cubit/note_new_cubit.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,6 +17,7 @@ class NoteNewBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final imageCount = context.select(
       (NoteNewCubit cubit) => cubit.state.images.length,
     );
@@ -50,6 +52,7 @@ class NoteNewBottomBar extends StatelessWidget {
                 },
           child: FaIcon(
             FontAwesomeIcons.solidImage,
+            semanticLabel: l10n.photos,
             color: colorScheme.onSurface,
           ),
         ),
@@ -74,6 +77,7 @@ class NoteNewBottomBar extends StatelessWidget {
                 },
           child: FaIcon(
             FontAwesomeIcons.solidCamera,
+            semanticLabel: l10n.camera,
             color: colorScheme.onSurface,
           ),
         ),
@@ -93,6 +97,7 @@ class NoteNewBottomBar extends StatelessWidget {
           },
           child: FaIcon(
             FontAwesomeIcons.tags,
+            semanticLabel: l10n.tags,
             color: colorScheme.onSurface,
           ),
         ),
@@ -111,6 +116,7 @@ class NoteNewBottomBar extends StatelessWidget {
           },
           child: FaIcon(
             FontAwesomeIcons.paperclip,
+            semanticLabel: l10n.task,
             color: colorScheme.onSurface,
           ),
         ),
@@ -124,6 +130,7 @@ class NoteNewBottomBar extends StatelessWidget {
           },
           child: FaIcon(
             FontAwesomeIcons.solidPaperPlane,
+            semanticLabel: l10n.save,
             color: colorScheme.onSurface,
           ),
         ),

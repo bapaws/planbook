@@ -153,6 +153,7 @@
   "startDate": "Start Date",
   "endDate": "End Date",
   "duration": "Duration",
+  "multiDay": "Multi-day",
   "allDay": "All Day",
   "notAllDay": "Not All Day",
   "dateFilter": "Filter",

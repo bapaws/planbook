@@ -8,7 +8,6 @@ import 'package:flutter_planbook/app/purchases/bloc/app_purchases_bloc.dart';
 import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/settings/home/view/settings_row.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class SettingsSeedColorPage extends StatelessWidget {
@@ -18,10 +17,10 @@ class SettingsSeedColorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.seedColor),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocSelector<AppBloc, AppState, AppSeedColors>(
         selector: (state) => state.seedColor,

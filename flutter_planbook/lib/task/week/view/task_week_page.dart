@@ -1,8 +1,8 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/purchases/bloc/app_purchases_bloc.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_list_bloc_provider.dart';
@@ -197,7 +197,9 @@ class _TaskWeekPage extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: kRootBottomBarHeight + MediaQuery.of(context).padding.bottom,
+          height:
+              duoBottomBarReserve(context) +
+              MediaQuery.of(context).padding.bottom,
         ),
       ],
     );
@@ -286,7 +288,9 @@ class _TaskWeekPage extends StatelessWidget {
           color: theme.colorScheme.surfaceContainer,
         ),
         SizedBox(
-          height: kRootBottomBarHeight + MediaQuery.of(context).padding.bottom,
+          height:
+              duoBottomBarReserve(context) +
+              MediaQuery.of(context).padding.bottom,
         ),
       ],
     );

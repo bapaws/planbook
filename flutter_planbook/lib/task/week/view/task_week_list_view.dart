@@ -1,8 +1,8 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/root/discover/bloc/root_discover_bloc.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/root/task/model/root_task_tab.dart';
 import 'package:flutter_planbook/task/focus/view/open_period_note_editor.dart';
@@ -40,7 +40,7 @@ class TaskWeekListView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomBarHeight =
-        kRootBottomBarHeight + MediaQuery.of(context).padding.bottom;
+        duoBottomBarReserve(context) + MediaQuery.of(context).padding.bottom;
     return Column(
       children: [
         _buildCalendar(context),
@@ -157,7 +157,9 @@ class TaskWeekListView extends StatelessWidget {
   Widget _buildBottomSafeAreaSliver(BuildContext context) {
     return SliverToBoxAdapter(
       child: SizedBox(
-        height: kRootBottomBarHeight + MediaQuery.of(context).padding.bottom,
+        height:
+            duoBottomBarReserve(context) +
+            MediaQuery.of(context).padding.bottom,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app_hub/app_hub.dart';
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -202,7 +203,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                     if (session == null) return;
                     session.refilter();
                   },
-                  child: loaded,
+                  child: DuoNavigationScope(child: loaded),
                 ),
               );
             },

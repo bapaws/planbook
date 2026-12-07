@@ -146,6 +146,7 @@
   "startDate": "Дата начала",
   "endDate": "Дата окончания",
   "duration": "Длительность",
+  "multiDay": "Неск. дней",
   "allDay": "Весь день",
   "notAllDay": "Не весь день",
   "dateFilter": "Фильтр",

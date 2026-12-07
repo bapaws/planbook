@@ -79,220 +79,250 @@ class _TaskDonePage extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.8,
       ),
-      child: SingleChildScrollView(
-        child: BlocBuilder<TaskDoneCubit, TaskDoneState>(
-          builder: (context, state) {
-            final incompleteChildrenCount = context
-                .read<TaskDoneCubit>()
-                .incompleteChildrenCount;
-            final theme = Theme.of(context);
-            final colorScheme = state.task.priority.getColorScheme(context);
-            final quadrantConfigs = context.select(
-              (AppBloc b) => b.state.quadrantConfigs,
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppBar(
-                  forceMaterialTransparency: true,
-                  leading: const NavigationBarCloseButton(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Text(
-                    state.task.title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+      child: BlocBuilder<TaskDoneCubit, TaskDoneState>(
+        builder: (context, state) {
+          final incompleteChildrenCount = state.incompleteChildrenCount;
+          final theme = Theme.of(context);
+          final colorScheme = state.task.priority.getColorScheme(context);
+          final quadrantConfigs = context.select(
+            (AppBloc b) => b.state.quadrantConfigs,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppBar(
+                forceMaterialTransparency: true,
+                leading: const NavigationBarCloseButton(),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (state.task.occurrence?.occurrenceAt != null &&
-                          state.task.dueAt != null)
-                        Container(
-                          height: 22,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Text(
+                          state.task.title,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: theme.colorScheme.onSurface,
                           ),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (state.task.occurrence?.occurrenceAt != null &&
+                                state.task.dueAt != null)
+                              Container(
+                                height: 22,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    FaIcon(
+                                      FontAwesomeIcons.solidCalendar,
+                                      size: 12,
+                                      color: colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      state
+                                              .task
+                                              .occurrence
+                                              ?.occurrenceAt
+                                              .yMMMEd ??
+                                          state.task.dueAt?.yMMMEd ??
+                                          '',
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: colorScheme.primary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Container(
+                              height: 22,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  FaIcon(
+                                    FontAwesomeIcons.solidFlag,
+                                    size: 12,
+                                    color: colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    quadrantConfigs.nameOf(
+                                      state.task.priority,
+                                      context.l10n,
+                                    ),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: colorScheme.primary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            for (final tag in state.task.tags) ...[
+                              AppTagView(tag: tag),
+                            ],
+                            if (state.task.startAt != null &&
+                                state.task.endAt != null)
+                              TaskDurationTagView(
+                                startAt: state.task.startAt,
+                                endAt: state.task.endAt,
+                                isAllDay: state.task.isAllDay,
+                                colorScheme: colorScheme,
+                              ),
+                            if (state.task.recurrenceRule != null)
+                              TaskRecurrenceRuleTagView(
+                                recurrenceRule: state.task.recurrenceRule!,
+                                colorScheme: colorScheme,
+                              ),
+                          ],
+                        ),
+                      ),
+                      for (final child in state.task.children) ...[
+                        TaskListTile.priority(
+                          key: ValueKey(child),
+                          task: child,
+                          titleTextStyle: theme.textTheme.bodyMedium,
+                          onCompleted: (task) {
+                            context.read<TaskDoneCubit>().onCompleted(
+                              task: task,
+                            );
+                          },
+                        ),
+                      ],
+                      if (!state.task.isCompleted) ...[
+                        Divider(
+                          indent: 16,
+                          endIndent: 16,
+                          height: 32,
+                          color: theme.colorScheme.surfaceContainerHighest,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
                           ),
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              FaIcon(
-                                FontAwesomeIcons.solidCalendar,
-                                size: 12,
-                                color: colorScheme.primary,
+                              const FaIcon(
+                                FontAwesomeIcons.solidCalendarCheck,
+                                size: 16,
+                                color: Colors.blue,
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                state.task.occurrence?.occurrenceAt.yMMMEd ??
-                                    state.task.dueAt?.yMMMEd ??
-                                    '',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: colorScheme.primary,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  context.l10n.completedAt,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                flex: 2,
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: TaskDoneCompleteAtView(),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      Container(
-                        height: 22,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            FaIcon(
-                              FontAwesomeIcons.solidFlag,
-                              size: 12,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              quadrantConfigs.nameOf(
-                                state.task.priority,
-                                context.l10n,
-                              ),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ],
+                        const SizedBox(height: 24),
+                      ] else
+                        const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
+              CupertinoButton(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                onPressed: () {
+                  context.read<TaskDoneCubit>().onCompleted();
+                  context.read<TaskActionService>().playCompletedFeedback();
+                },
+                child: Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(minHeight: kToolbarHeight),
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(kToolbarHeight),
+                    boxShadow: [
+                      BoxShadow(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        blurRadius: 12,
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.hardEdge,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        state.task.isCompleted
+                            ? context.l10n.uncompleteTask
+                            : context.l10n.completeTask,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
-                      for (final tag in state.task.tags) ...[
-                        AppTagView(tag: tag),
-                      ],
-                      if (state.task.startAt != null &&
-                          state.task.endAt != null)
-                        TaskDurationTagView(
-                          startAt: state.task.startAt,
-                          endAt: state.task.endAt,
-                          isAllDay: state.task.isAllDay,
-                          colorScheme: colorScheme,
-                        ),
-                      if (state.task.recurrenceRule != null)
-                        TaskRecurrenceRuleTagView(
-                          recurrenceRule: state.task.recurrenceRule!,
-                          colorScheme: colorScheme,
+                      if (!state.task.isCompleted &&
+                          state.task.children.isNotEmpty)
+                        Text(
+                          context.l10n.incompleteSubtasksCount(
+                            incompleteChildrenCount,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                     ],
                   ),
                 ),
-                for (final child in state.task.children) ...[
-                  TaskListTile.priority(
-                    key: ValueKey(child),
-                    task: child,
-                    titleTextStyle: theme.textTheme.bodyMedium,
-                    onCompleted: (task) {
-                      context.read<TaskDoneCubit>().onCompleted(task: task);
-                    },
-                  ),
-                ],
-                if (!state.task.isCompleted) ...[
-                  Divider(
-                    indent: 16,
-                    endIndent: 16,
-                    height: 32,
-                    color: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                  CupertinoListTile(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    leading: const FaIcon(
-                      FontAwesomeIcons.solidCalendarCheck,
-                      size: 16,
-                      color: Colors.blue,
-                    ),
-                    leadingSize: 16,
-                    leadingToTitle: 8,
-                    title: Text(
-                      context.l10n.completedAt,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    trailing: const TaskDoneCompleteAtView(),
-                  ),
-                  const SizedBox(height: 24),
-                ] else
-                  const SizedBox(height: 32),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  onPressed: () {
-                    context.read<TaskDoneCubit>().onCompleted();
-                    context.read<TaskActionService>().playCompletedFeedback();
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    height: kToolbarHeight,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(kToolbarHeight),
-                      boxShadow: [
-                        BoxShadow(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.hardEdge,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          state.task.isCompleted
-                              ? context.l10n.uncompleteTask
-                              : context.l10n.completeTask,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        if (!state.task.isCompleted &&
-                            state.task.children.isNotEmpty)
-                          Text(
-                            context.l10n.incompleteSubtasksCount(
-                              incompleteChildrenCount,
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(height: 16 + MediaQuery.of(context).padding.bottom),
-              ],
-            );
-          },
-        ),
+              ),
+              SizedBox(height: 16 + MediaQuery.of(context).padding.bottom),
+            ],
+          );
+        },
       ),
     );
   }

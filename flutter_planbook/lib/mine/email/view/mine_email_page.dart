@@ -11,7 +11,6 @@ import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/mine/email/cubit/mine_email_cubit.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class MineEmailPage extends StatelessWidget {
@@ -114,12 +113,12 @@ class _MineEmailPageState extends State<_MineEmailPage> {
     final l10n = context.l10n;
 
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.changeEmail),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,

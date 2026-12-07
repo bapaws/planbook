@@ -15,7 +15,7 @@ ImageProvider<Object> imageProviderForPath(
   if (path.startsWith(AssetsRepository.host) && assetsRepository != null) {
     return SupaStorageImageProvider(url: path, repository: assetsRepository);
   }
-  if (path.startsWith('https://')) {
+  if (path.startsWith('https://') || path.startsWith('http://')) {
     return CachedNetworkImageProvider(path);
   }
   return FileImage(File(path));

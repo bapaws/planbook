@@ -1,6 +1,3 @@
-import 'dart:io';
-
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -8,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/view/app_tag_view.dart';
+import 'package:flutter_planbook/core/model/app_image_provider.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/note/new/cubit/note_new_cubit.dart';
 import 'package:flutter_planbook/note/new/view/note_new_bottom_bar.dart';
@@ -18,7 +16,9 @@ import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
 class NoteNewView extends StatefulWidget {
-  const NoteNewView({super.key});
+  const NoteNewView({this.showBackButton = true, super.key});
+
+  final bool showBackButton;
 
   @override
   State<NoteNewView> createState() => _NoteNewViewState();
@@ -56,56 +56,88 @@ class _NoteNewViewState extends State<NoteNewView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppBar(
-          forceMaterialTransparency: true,
-          titleSpacing: 0,
-          title: const NoteNewTitleView(),
-          leading: const NavigationBarBackButton(),
-          actions: [
-            if (context.read<NoteNewCubit>().state.initialNote != null)
-              CupertinoButton(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                foregroundColor: colorScheme.error,
-                onPressed: _showDeleteConfirmation,
-                child: const FaIcon(FontAwesomeIcons.trash),
+        Expanded(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: AppBar(
+                  forceMaterialTransparency: true,
+                  titleSpacing: 0,
+                  title: const NoteNewTitleView(),
+                  automaticallyImplyLeading: false,
+                  leading: widget.showBackButton
+                      ? const NavigationBarBackButton()
+                      : null,
+                  actions: [
+                    if (context.read<NoteNewCubit>().state.initialNote != null)
+                      CupertinoButton(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        foregroundColor: colorScheme.error,
+                        onPressed: _showDeleteConfirmation,
+                        child: const FaIcon(FontAwesomeIcons.trash),
+                      ),
+                  ],
+                ),
               ),
-          ],
-        ),
-        BlocListener<NoteNewCubit, NoteNewState>(
-          listenWhen: (previous, current) => previous.status != current.status,
-          listener: (context, state) {
-            _titleFocusNode.requestFocus();
-            if (state.status == PageStatus.loading) {
-              EasyLoading.show(maskType: EasyLoadingMaskType.clear);
-            } else if (state.status == PageStatus.dispose) {
-              context.router.maybePop();
-            }
-            if (EasyLoading.isShow) {
-              EasyLoading.dismiss();
-            }
-          },
-          child: TextField(
-            controller: _titleController,
-            focusNode: _titleFocusNode,
-            minLines: 1,
-            maxLines: 3,
-            style: textTheme.titleLarge?.copyWith(
-              color: colorScheme.onSurface,
-            ),
-            decoration: InputDecoration(
-              hintText: context.l10n.noteTitleHint,
-              hintStyle: textTheme.titleLarge?.copyWith(
-                color: Colors.grey[400],
+              SliverToBoxAdapter(
+                child: BlocListener<NoteNewCubit, NoteNewState>(
+                  listenWhen: (previous, current) =>
+                      previous.status != current.status,
+                  listener: (context, state) {
+                    if (state.status == PageStatus.loading) {
+                      EasyLoading.show(maskType: EasyLoadingMaskType.clear);
+                    } else if (state.status == PageStatus.failure) {
+                      EasyLoading.showError(context.l10n.saveFailed);
+                    } else {
+                      if (EasyLoading.isShow) EasyLoading.dismiss();
+                      if (state.status == PageStatus.success ||
+                          state.status == PageStatus.dispose) {
+                        context.router.maybePop();
+                      }
+                    }
+                  },
+                  child: TextField(
+                    controller: _titleController,
+                    focusNode: _titleFocusNode,
+                    minLines: 1,
+                    maxLines: 3,
+                    style: textTheme.titleLarge?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: context.l10n.noteTitleHint,
+                      hintStyle: textTheme.titleLarge?.copyWith(
+                        color: Colors.grey[400],
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                    ),
+                    textInputAction: TextInputAction.next,
+                    onChanged: context.read<NoteNewCubit>().onTitleChanged,
+                  ),
+                ),
               ),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _buildContent(context),
               ),
-            ),
-            textInputAction: TextInputAction.next,
-            onChanged: context.read<NoteNewCubit>().onTitleChanged,
+            ],
           ),
         ),
+        const NoteNewBottomBar(),
+        SizedBox(height: query.padding.bottom + query.viewInsets.bottom),
+      ],
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         const SizedBox(height: 12),
         Expanded(
           child: TextField(
@@ -149,9 +181,8 @@ class _NoteNewViewState extends State<NoteNewView> {
                 itemCount: images.length,
                 itemBuilder: (context, index) {
                   final imagePath = images[index];
-                  final isLocalFile =
-                      !imagePath.startsWith('http://') &&
-                      !imagePath.startsWith('https://');
+                  final pixels = (80 * MediaQuery.devicePixelRatioOf(context))
+                      .ceil();
                   return Stack(
                     children: [
                       ClipRRect(
@@ -159,26 +190,24 @@ class _NoteNewViewState extends State<NoteNewView> {
                         child: SizedBox(
                           width: 80,
                           height: 80,
-                          child: isLocalFile
-                              ? Image.file(
-                                  File(imagePath),
-                                  fit: BoxFit.cover,
-                                )
-                              : CachedNetworkImage(
-                                  imageUrl: imagePath,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => Container(
-                                    color: Colors.grey[300],
-                                    child: const Center(
-                                      child: CupertinoActivityIndicator(),
-                                    ),
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      Container(
-                                        color: Colors.grey[300],
-                                        child: const Icon(Icons.error),
-                                      ),
+                          child: Image(
+                            image: ResizeImage(
+                              imageProviderForPath(
+                                imagePath,
+                                assetsRepository: context
+                                    .read<AssetsRepository?>(),
+                              ),
+                              width: pixels,
+                              height: pixels,
+                              policy: ResizeImagePolicy.fit,
+                            ),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                ColoredBox(
+                                  color: colorScheme.surfaceContainerHighest,
+                                  child: const Center(child: Icon(Icons.error)),
                                 ),
+                          ),
                         ),
                       ),
                       Positioned(
@@ -218,7 +247,10 @@ class _NoteNewViewState extends State<NoteNewView> {
               duration: Durations.medium1,
               transitionBuilder: (child, animation) => ScaleTransition(
                 scale: animation,
-                child: FadeTransition(opacity: animation, child: child),
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
               ),
               child: tags.isEmpty
                   ? const SizedBox.shrink()
@@ -290,11 +322,15 @@ class _NoteNewViewState extends State<NoteNewView> {
                               size: 12,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              task.title,
-                              style: textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurface,
-                                fontWeight: FontWeight.w500,
+                            Flexible(
+                              child: Text(
+                                task.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: colorScheme.onSurface,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                           ],
@@ -304,8 +340,6 @@ class _NoteNewViewState extends State<NoteNewView> {
             );
           },
         ),
-        const NoteNewBottomBar(),
-        SizedBox(height: query.padding.bottom + query.viewInsets.bottom),
       ],
     );
   }

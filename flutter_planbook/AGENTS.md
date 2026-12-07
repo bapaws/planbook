@@ -401,15 +401,15 @@ The app has different entry points for different distribution channels:
 
 | Entry Point | Channel | Purpose |
 |-------------|---------|---------|
-| `lib/main.dart` | main | Development/General release |
-| `lib/main_store.dart` | store | Google Play Store (international) |
+| `lib/main.dart` | iOS / play | App Store / Google Play |
+| `lib/main_store.dart` | cnstore | China app stores |
 | `lib/main_cloud.dart` | cloud | Self-distribution (China market) |
 
 ### Flavors
 
-Android flavors configured in build.gradle:
-- `main` - Default flavor
-- `store` - Google Play Store
+Android flavors configured in build.gradle.kts:
+- `play` - Google Play Store
+- `cnstore` - China app stores
 - `cloud` - Self-distribution (Tencent Cloud Storage)
 
 ### Build Commands
@@ -421,10 +421,10 @@ Android flavors configured in build.gradle:
 fvm flutter build ipa --target lib/main.dart
 
 # Google Play Store (AAB)
-fvm flutter build appbundle --target lib/main.dart --flavor store
+fvm flutter build appbundle --target lib/main.dart --flavor play
 
 # China app stores (Xiaomi, VIVO) - APK
-fvm flutter build apk --flavor store --target lib/main_store.dart
+fvm flutter build apk --flavor cnstore --target lib/main_store.dart
 
 # Self-distribution - APK
 fvm flutter build apk --flavor cloud --target lib/main_cloud.dart

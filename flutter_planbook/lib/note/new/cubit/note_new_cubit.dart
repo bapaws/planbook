@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_planbook/note/new/cubit/note_attachment_image.dart';
+import 'package:flutter_planbook/note/new/cubit/note_draft_storage.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:planbook_core/planbook_core.dart';
 import 'package:planbook_repository/planbook_repository.dart';
@@ -16,32 +18,46 @@ class NoteNewCubit extends HydratedCubit<NoteNewState> {
     required AssetsRepository assetsRepository,
     NoteEntity? initialNote,
     TaskEntity? initialTask,
+    NoteDraftStorage? draftStorage,
+    VoidCallback? onSaved,
   }) : _notesRepository = notesRepository,
        _assetsRepository = assetsRepository,
        _initialTask = initialTask,
        _initialNote = initialNote,
-       super(NoteNewState.fromData(note: initialNote, task: initialTask));
+       _account = assetsRepository.userId,
+       _draftStorage = draftStorage,
+       _onSaved = onSaved,
+       super(
+         NoteNewState.fromData(note: initialNote, task: initialTask),
+         draftStorage,
+       );
 
   final NotesRepository _notesRepository;
   final AssetsRepository _assetsRepository;
   final TaskEntity? _initialTask;
   final NoteEntity? _initialNote;
+  final String? _account;
+  final NoteDraftStorage? _draftStorage;
+  final VoidCallback? _onSaved;
+  bool get _keepsDraft => _initialNote == null && _initialTask == null;
+
+  @override
+  String get storagePrefix => NoteDraftStorage.keyFor(_account);
 
   @override
   String get id => _initialTask?.id ?? _initialNote?.id ?? '';
 
   @override
   NoteNewState? fromJson(Map<String, dynamic> json) {
-    if (_initialTask != null) return null;
-    if (_initialNote != null) return null;
+    if (!_keepsDraft) return null;
+    if (json.containsKey('account') && json['account'] != _account) return null;
     return NoteNewState.fromJson(json);
   }
 
   @override
   Map<String, dynamic>? toJson(NoteNewState state) {
-    if (_initialTask != null) return null;
-    if (_initialNote != null) return null;
-    return state.toJson();
+    if (!_keepsDraft || state.status == PageStatus.success) return null;
+    return {...state.toJson(), 'account': _account};
   }
 
   void onCreatedAtChanged(Jiffy createdAt) {
@@ -57,17 +73,38 @@ class NoteNewCubit extends HydratedCubit<NoteNewState> {
   }
 
   Future<void> addImages(List<String> imagePaths) async {
+    if (isClosed || state.status == PageStatus.loading) return;
     final remaining = kNoteMaxImages - state.images.length;
     if (remaining <= 0 || imagePaths.isEmpty) return;
-    final accepted = imagePaths.take(remaining);
-    emit(state.copyWith(images: [...state.images, ...accepted]));
+    emit(state.copyWith(status: PageStatus.loading));
+    final staged = <String>[];
+    try {
+      for (final path in imagePaths.take(remaining)) {
+        staged.add(await _stageImage(path));
+      }
+      if (isClosed) {
+        await _discardDraftImages(staged);
+        return;
+      }
+      emit(
+        state.copyWith(
+          status: PageStatus.initial,
+          images: [...state.images, ...staged],
+        ),
+      );
+    } on Object catch (error, stackTrace) {
+      await _discardDraftImages(staged);
+      _reportFailure(error, stackTrace);
+    }
   }
 
   void removeImage(int index) {
+    if (state.status == PageStatus.loading) return;
     final currentImages = List<String>.from(state.images);
     if (index >= 0 && index < currentImages.length) {
-      currentImages.removeAt(index);
+      final removed = currentImages.removeAt(index);
       emit(state.copyWith(images: currentImages));
+      _discardRemovedImage(removed).ignore();
     }
   }
 
@@ -92,94 +129,146 @@ class NoteNewCubit extends HydratedCubit<NoteNewState> {
   }
 
   Future<void> onSave() async {
+    if (isClosed || state.status == PageStatus.loading) return;
     if (state.title.isEmpty && state.content.isEmpty && state.images.isEmpty) {
       emit(state.copyWith(status: PageStatus.failure));
       return;
     }
 
+    final draft = state;
     emit(state.copyWith(status: PageStatus.loading));
-
-    final entity = state.initialNote != null
-        ? await _notesRepository.getNoteEntityById(
-            state.initialNote!.id,
-          )
-        : null;
-    if (entity != null) {
-      final images = <String>[];
-      if (state.images.isNotEmpty) {
-        // 上传新的图片
-        for (final image in state.images) {
-          if (state.initialNote!.images.contains(image)) {
-            images.add(image);
-            continue;
-          }
-          final url = await _assetsRepository.uploadImage(
-            image,
-            ResBucket.noteImages,
-          );
-          images.add(url);
-        }
-        // 删除不在新 images 中的图片
-        final removedImages = <String>[];
-        for (final image in state.initialNote!.images) {
-          if (!images.contains(image)) {
-            removedImages.add(image);
-          }
-        }
-        if (removedImages.isNotEmpty) {
-          await _assetsRepository.removeImages(
-            removedImages,
-            ResBucket.noteImages,
-          );
-        }
+    final migrated = <String>[];
+    try {
+      final initial = draft.initialNote;
+      final entity = initial == null
+          ? null
+          : await _notesRepository.getNoteEntityById(initial.id);
+      if (initial != null && (entity == null || entity.deletedAt != null)) {
+        throw StateError('日记已删除');
       }
-      // 编辑模式：更新现有的 note
-      // 使用 copyWith 保留未在编辑界面中修改的字段（type、focusAt 等）
-      final updatedNote = state.initialNote!.note.copyWith(
-        title: state.title,
-        content: Value(
-          state.content.isEmpty ? null : state.content,
-        ),
-        images: images,
-        taskId: Value(state.task?.id),
-        createdAt: state.createdAt ?? state.initialNote!.createdAt,
-        updatedAt: Value(Jiffy.now()),
-        deletedAt: Value(state.initialNote!.deletedAt),
-      );
-      await _notesRepository.update(
-        note: updatedNote,
-        tags: state.tags.isEmpty ? null : state.tags,
-      );
-    } else {
-      // 上传新的图片
       final images = <String>[];
-      if (state.images.isNotEmpty) {
-        for (final image in state.images) {
-          final url = await _assetsRepository.uploadImage(
-            image,
-            ResBucket.noteImages,
-          );
+      for (final path in draft.images) {
+        if (path.startsWith('http://') ||
+            path.startsWith('https://') ||
+            path.startsWith('assets/') ||
+            (initial?.images.contains(path) ?? false)) {
+          images.add(path);
+        } else {
+          // 升级前的草稿曾直接保存选图器的临时路径。
+          final url = await _stageImage(path);
+          migrated.add(url);
           images.add(url);
         }
       }
-
-      // 新建模式：创建新的 note
-      await _notesRepository.create(
-        title: state.title,
-        content: state.content.isEmpty ? null : state.content,
-        images: images.isEmpty ? null : images,
-        tags: state.tags.isEmpty ? null : state.tags,
-        taskId: state.task?.id,
-        createdAt: state.createdAt,
+      if (_assetsRepository.userId != _account ||
+          (entity != null && entity.note.userId != _account)) {
+        throw StateError('日记账号已变化');
+      }
+      final content = draft.content.isEmpty ? null : draft.content;
+      if (entity == null) {
+        await _notesRepository.create(
+          title: draft.title,
+          content: content,
+          images: images,
+          tags: draft.tags,
+          taskId: draft.task?.id,
+          createdAt: draft.createdAt,
+        );
+      } else {
+        await _notesRepository.update(
+          note: entity.note.copyWith(
+            title: draft.title,
+            content: Value(content),
+            images: images,
+            taskId: Value(draft.task?.id),
+            createdAt: draft.createdAt ?? entity.createdAt,
+            updatedAt: Value(Jiffy.now()),
+          ),
+          tags: draft.tags,
+        );
+      }
+    } on Object catch (error, stackTrace) {
+      await _discardDraftImages(
+        isClosed && !_keepsDraft ? [...draft.images, ...migrated] : migrated,
       );
-      await clear();
+      _reportFailure(error, stackTrace);
+      return;
     }
-    emit(const NoteNewState(status: PageStatus.success));
+    if (!isClosed) {
+      if (_keepsDraft) {
+        try {
+          await clear();
+          _draftStorage?.removeMigratedImages(_account).ignore();
+        } on Object catch (error, stackTrace) {
+          if (!isClosed) addError(error, stackTrace);
+        }
+      }
+      if (!isClosed) emit(const NoteNewState(status: PageStatus.success));
+    }
+    _onSaved?.call();
   }
 
   Future<void> onDelete() async {
+    if (isClosed || state.status == PageStatus.loading) return;
     emit(state.copyWith(status: PageStatus.loading));
-    await _notesRepository.deleteNoteById(state.initialNote!.id);
-    emit(const NoteNewState(status: PageStatus.dispose));
+    try {
+      final note = state.initialNote!;
+      if (_assetsRepository.userId != _account ||
+          note.note.userId != _account) {
+        throw StateError('日记账号已变化');
+      }
+      await _notesRepository.deleteNoteById(note.id);
+      await _discardDraftImages(state.images);
+      if (!isClosed) emit(const NoteNewState(status: PageStatus.dispose));
+      _onSaved?.call();
+    } on Object catch (error, stackTrace) {
+      _reportFailure(error, stackTrace);
+    }
+  }
+
+  Future<String> _stageImage(String path) async {
+    final account = _account;
+    if (account == null) throw StateError('日记附件需要登录账号');
+    final prepared = await prepareNoteAttachmentImage(path);
+    return _assetsRepository.stageNoteImage(
+      account: account,
+      bytes: prepared.bytes,
+      width: prepared.width,
+      height: prepared.height,
+    );
+  }
+
+  Future<void> _discardDraftImages(List<String> urls) async {
+    final account = _account;
+    if (account == null) return;
+    for (final url in urls) {
+      try {
+        await _assetsRepository.discardDraftNoteImage(url, account);
+      } on Object catch (error, stackTrace) {
+        if (!isClosed) addError(error, stackTrace);
+      }
+    }
+  }
+
+  Future<void> _discardRemovedImage(String url) async {
+    // 草稿快照写入后再删文件，避免中断时恢复一个悬空的图片引用。
+    if (_keepsDraft) await _draftStorage?.flush();
+    await _discardDraftImages([url]);
+  }
+
+  void _reportFailure(Object error, StackTrace stackTrace) {
+    if (isClosed) return;
+    addError(error, stackTrace);
+    emit(state.copyWith(status: PageStatus.failure));
+  }
+
+  @override
+  Future<void> close() async {
+    final discarded = !_keepsDraft && state.status != PageStatus.loading
+        ? state.images
+        : const <String>[];
+    await super.close();
+    if (_keepsDraft) await _draftStorage?.flush();
+    await _discardDraftImages(discarded);
   }
 }

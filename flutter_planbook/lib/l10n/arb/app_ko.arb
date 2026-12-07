@@ -146,6 +146,7 @@
   "startDate": "시작 날짜",
   "endDate": "종료 날짜",
   "duration": "기간",
+  "multiDay": "여러 날",
   "allDay": "하루 종일",
   "notAllDay": "하루 종일 아님",
   "dateFilter": "필터",

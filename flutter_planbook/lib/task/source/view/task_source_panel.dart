@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,12 +8,12 @@ import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/model/app_color_schemes.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/root/home/bloc/root_home_bloc.dart';
-import 'package:flutter_planbook/root/home/view/root_home_bottom_bar.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_delete_dialog.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_target.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/source/bloc/task_source_bloc.dart';
 import 'package:flutter_planbook/task/source/model/task_source_panel_type.dart';
 import 'package:flutter_planbook/task/source/picker/model/task_source_panel_picker_result.dart';
@@ -42,6 +43,25 @@ class TaskSourcePanel extends StatelessWidget {
 
   final TaskSourcePanelVariant variant;
   final bool showTitle;
+
+  static Future<void> createTask(BuildContext context) {
+    final source = context.read<TaskSourcePanelBloc>().state.sourceType;
+    return switch (source) {
+      TaskSourcePanelInbox() => openTaskQuickAdd(context),
+      TaskSourcePanelTag(tags: final tags) => openTaskQuickAdd(
+        context,
+        tags: tags,
+      ),
+      TaskSourcePanelDate(date: final date, filter: final filter) =>
+        openTaskQuickAdd(
+          context,
+          dueAt: filter == TaskSourcePanelDateFilter.notAllDay
+              ? date.startOf(Unit.day).add(hours: 9)
+              : date,
+          isAllDay: filter != TaskSourcePanelDateFilter.notAllDay,
+        ),
+    };
+  }
 
   /// 投放到当前数据源是否会产生实际变更。
   ///
@@ -236,7 +256,7 @@ class _TaskSourcePanelView extends StatelessWidget {
             margin: EdgeInsets.only(
               right: 8,
               bottom:
-                  kRootBottomBarItemHeight +
+                  duoBottomBarReserve(context) +
                   MediaQuery.of(context).padding.bottom,
             ),
             width: (MediaQuery.of(context).size.width * 0.32).ceilToDouble(),
@@ -263,31 +283,38 @@ class _TaskSourcePanelView extends StatelessWidget {
             Expanded(
               child: BlocBuilder<TaskSourcePanelBloc, TaskSourcePanelState>(
                 builder: (context, state) {
-                  final titleTextStyle =
-                      variant == TaskSourcePanelVariant.embedded
+                  final isEmbedded = variant == TaskSourcePanelVariant.embedded;
+                  final titleTextStyle = isEmbedded
                       ? Theme.of(context).textTheme.bodySmall
                       : null;
-                  if (variant == TaskSourcePanelVariant.embedded) {
-                    return ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: state.tasks.length,
-                      itemBuilder: (context, index) {
-                        return _buildTaskTile(
-                          context,
-                          state.tasks[index],
-                          titleTextStyle: titleTextStyle,
-                        );
-                      },
-                    );
-                  }
-                  return ListView.separated(
-                    itemCount: state.tasks.length,
-                    separatorBuilder: (context, index) {
-                      return const SizedBox(height: 4);
-                    },
-                    itemBuilder: (context, index) {
-                      return _buildTaskTile(context, state.tasks[index]);
-                    },
+                  return CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: isEmbedded
+                            ? const EdgeInsets.symmetric(vertical: 4)
+                            : EdgeInsets.zero,
+                        sliver: SliverList.separated(
+                          itemCount: state.tasks.length,
+                          separatorBuilder: (_, _) =>
+                              SizedBox(height: isEmbedded ? 0 : 4),
+                          itemBuilder: (context, index) => _buildTaskTile(
+                            context,
+                            state.tasks[index],
+                            titleTextStyle: titleTextStyle,
+                          ),
+                        ),
+                      ),
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: TaskQuickAddArea(
+                          onTap: () => TaskSourcePanel.createTask(context),
+                          // 列表超出视口时，滚动到底部也能点空白新建。
+                          child: const SizedBox(
+                            height: kMinInteractiveDimension,
+                          ),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

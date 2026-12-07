@@ -172,14 +172,16 @@ final class TaskListTaskTimeBlocked extends TaskListEvent {
     required this.task,
     required this.startAt,
     required this.endAt,
+    this.isAllDay = false,
   });
 
   final TaskEntity task;
   final Jiffy startAt;
   final Jiffy endAt;
+  final bool isAllDay;
 
   @override
-  List<Object?> get props => [task, startAt, endAt];
+  List<Object?> get props => [task, startAt, endAt, isAllDay];
 }
 
 /// 将任务设为指定日期的全天任务（时间块全天区投放）

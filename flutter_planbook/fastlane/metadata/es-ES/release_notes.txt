@@ -1,8 +1,7 @@
 Novedades:
-- Nuevo diario con páginas para pasar
-- Inicio más rápido y mejoras de rendimiento
-- Corrección de algunos problemas conocidos
-
+• Nueva vista semanal de bloques de tiempo
+• Crea tareas rápidamente.
 Actualizaciones recientes:
-- Nuevo widget de vista semanal
-- Nuevo widget de bloques horarios
+• Nuevo diario con páginas para pasar
+• Nuevo widget de vista semanal
+• Nuevo widget de bloques horarios

@@ -1,8 +1,7 @@
 Novidades:
-- Novo diário para folhear
-- Arranque mais rápido e melhorias de desempenho
-- Correção de alguns problemas conhecidos
-
+• Nova vista semanal de blocos de tempo
+• Adicione tarefas rapidamente.
 Atualizações recentes:
-- Novo widget da vista semanal
-- Novo widget de blocos horários
+• Novo diário para folhear
+• Novo widget da vista semanal
+• Novo widget de blocos horários

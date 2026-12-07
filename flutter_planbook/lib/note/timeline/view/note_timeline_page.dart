@@ -66,7 +66,9 @@ class _NoteTimelinePage extends StatelessWidget {
                     selector: (state) => state.notes,
                     builder: (context, notes) {
                       if (notes.isEmpty) {
-                        return const AppEmptyNoteView();
+                        return const SingleChildScrollView(
+                          child: AppEmptyNoteView(),
+                        );
                       }
                       final key = ValueKey(state.date.dateKey);
                       return AnimatedSwitcher(

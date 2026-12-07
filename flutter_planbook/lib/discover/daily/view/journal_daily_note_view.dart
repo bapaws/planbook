@@ -122,6 +122,7 @@ class _NoteImagesCollage extends StatelessWidget {
         url: display[0],
         width: width,
         height: height,
+        thumbnail: true,
       );
     }
     if (display.length == 2) {
@@ -132,12 +133,14 @@ class _NoteImagesCollage extends StatelessWidget {
             url: display[0],
             width: tileWidth,
             height: height,
+            thumbnail: true,
           ),
           const SizedBox(width: 4),
           AppNetworkImage(
             url: display[1],
             width: tileWidth,
             height: height,
+            thumbnail: true,
           ),
         ],
       );
@@ -153,12 +156,14 @@ class _NoteImagesCollage extends StatelessWidget {
               url: display[0],
               width: tileWidth,
               height: tileHeight,
+              thumbnail: true,
             ),
             const SizedBox(width: 4),
             AppNetworkImage(
               url: display[1],
               width: tileWidth,
               height: tileHeight,
+              thumbnail: true,
             ),
           ],
         ),
@@ -168,6 +173,7 @@ class _NoteImagesCollage extends StatelessWidget {
             url: display[2],
             width: width,
             height: tileHeight,
+            thumbnail: true,
           )
         else if (display.length == 4)
           Row(
@@ -176,12 +182,14 @@ class _NoteImagesCollage extends StatelessWidget {
                 url: display[2],
                 width: tileWidth,
                 height: tileHeight,
+                thumbnail: true,
               ),
               const SizedBox(width: 4),
               AppNetworkImage(
                 url: display[3],
                 width: tileWidth,
                 height: tileHeight,
+                thumbnail: true,
               ),
             ],
           )
@@ -192,6 +200,7 @@ class _NoteImagesCollage extends StatelessWidget {
                 url: display[2],
                 width: tileWidth,
                 height: tileHeight,
+                thumbnail: true,
               ),
               const SizedBox(width: 4),
               SizedBox(
@@ -203,6 +212,7 @@ class _NoteImagesCollage extends StatelessWidget {
                       url: display[3],
                       width: tileWidth,
                       height: tileHeight,
+                      thumbnail: true,
                     ),
                     Container(
                       color: Colors.black45,
@@ -484,6 +494,7 @@ class _PhotoStripNoteCard extends StatelessWidget {
                         url: note.images.first,
                         width: width - 26,
                         height: ((width - 26) / 16 * 9).floorToDouble(),
+                        thumbnail: true,
                       )
                     : Stack(
                         children: [
@@ -491,6 +502,7 @@ class _PhotoStripNoteCard extends StatelessWidget {
                             url: note.images.first,
                             width: width - 26,
                             height: ((width - 26) / 16 * 9).floorToDouble(),
+                            thumbnail: true,
                           ),
                           Positioned(
                             bottom: 0,

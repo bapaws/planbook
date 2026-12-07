@@ -18,6 +18,7 @@ class TaskListView extends StatelessWidget {
     this.onTaskDeleted,
     this.onTaskEdited,
     this.header,
+    this.showEmptyHeader = false,
     this.onTaskDelayed,
     this.targetDay,
     this.onTaskDropped,
@@ -26,6 +27,7 @@ class TaskListView extends StatelessWidget {
   });
 
   final Widget? header;
+  final bool showEmptyHeader;
   final List<TaskEntity> tasks;
 
   final ValueChanged<TaskEntity>? onTaskPressed;
@@ -50,6 +52,7 @@ class TaskListView extends StatelessWidget {
       child: TaskSliverList(
         tasks: tasks,
         header: header,
+        showEmptyHeader: showEmptyHeader,
         onTaskPressed: onTaskPressed,
         onTaskCompleted: onTaskCompleted,
         onTaskDeleted: onTaskDeleted,
@@ -67,6 +70,7 @@ class TaskSliverList extends StatelessWidget {
   const TaskSliverList({
     required this.tasks,
     this.header,
+    this.showEmptyHeader = false,
     this.onTaskPressed,
     this.onTaskCompleted,
     this.onTaskDeleted,
@@ -79,6 +83,7 @@ class TaskSliverList extends StatelessWidget {
   });
 
   final Widget? header;
+  final bool showEmptyHeader;
   final List<TaskEntity> tasks;
 
   final ValueChanged<TaskEntity>? onTaskPressed;
@@ -101,7 +106,7 @@ class TaskSliverList extends StatelessWidget {
     final sliver = MultiSliver(
       pushPinnedChildren: true,
       children: [
-        if (header != null && tasks.isNotEmpty)
+        if (header != null && (showEmptyHeader || tasks.isNotEmpty))
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
             sliver: SliverToBoxAdapter(child: header),

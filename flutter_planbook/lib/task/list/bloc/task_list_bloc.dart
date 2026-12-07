@@ -67,6 +67,7 @@ class TaskListBloc extends Bloc<TaskListEvent, TaskListState> {
   TaskListMode get mode => _mode;
 
   Set<String> _selectedTagIds = {};
+  bool _loadsDayRange = false;
 
   /// 当前列表的单个标签过滤（与 [_selectedTagIds] 不同，这是列表自身的 tagId）。
   String? _tagId;
@@ -102,6 +103,7 @@ class TaskListBloc extends Bloc<TaskListEvent, TaskListState> {
     TaskListRequested event,
     Emitter<TaskListState> emit,
   ) async {
+    _loadsDayRange = false;
     _selectedTagIds = event.selectedTagIds;
     _tagId = event.tagId;
     final date = _resolveListDate(event.date);
@@ -130,6 +132,7 @@ class TaskListBloc extends Bloc<TaskListEvent, TaskListState> {
     TaskListDayAllRequested event,
     Emitter<TaskListState> emit,
   ) async {
+    _loadsDayRange = true;
     _selectedTagIds = event.selectedTagIds;
     _tagId = event.tagId;
     final date = _resolveListDate(event.date);
@@ -321,7 +324,11 @@ class TaskListBloc extends Bloc<TaskListEvent, TaskListState> {
         final date = state.date;
         if (date == null) return true;
         if (taskDay == null || !taskDay.isSame(date, unit: Unit.day)) {
-          return false;
+          // 按日查询全部任务时，也包括从其他日期延续到当天的任务。
+          return _loadsDayRange &&
+              ((task.startAt?.isAfter(date, unit: Unit.day) == false &&
+                      task.endAt?.isBefore(date, unit: Unit.day) == false) ||
+                  (task.dueAt?.isSame(date, unit: Unit.day) ?? false));
         }
       case TaskListMode.overdue:
         final date = state.date ?? Jiffy.now();
@@ -749,64 +756,72 @@ class TaskListBloc extends Bloc<TaskListEvent, TaskListState> {
     final startAt = event.startAt;
     final endAt = event.endAt;
 
+    final previousTask = state.tasks.firstWhereOrNull((t) => t.id == task.id);
+    final previousUpdate = state.optimisticUpdatedTasks.firstWhereOrNull(
+      (t) => t.id == task.id,
+    );
+    final wasRemoved = state.optimisticRemovedTaskIds.contains(task.id);
+
     // 先登记，避免随后的 DragCompleted 在网格内改期时误删。
     _justDroppedTaskIds.add(task.id);
-
-    // 时间块布局优先使用 occurrence 的 startAt/endAt，
-    // 所以重复任务实例需要同步更新 occurrence，否则乐观位置会弹回旧位置。
-    final occurrence = task.occurrence;
-    final updatedOccurrence = occurrence?.copyWith(
-      startAt: Value(startAt),
-      endAt: Value(endAt),
-    );
-
-    // 同步乐观更新时间；同时清掉曾拖出时留下的 optimisticRemoved，
-    // 否则「侧栏全天 → 时间块」时任务会被移除标记继续盖住。
     final updatedTask = task.copyWith(
       task: task.task.copyWith(
         startAt: Value(startAt),
         endAt: Value(endAt),
-        isAllDay: false,
-      ),
-      occurrence: updatedOccurrence,
-    );
-    emit(
-      state.copyWith(
-        tasks: _optimisticTasksWith(updatedTask),
-        optimisticUpdatedTasks: _optimisticUpdatedTasksWith(updatedTask),
-        optimisticRemovedTaskIds: state.optimisticRemovedTaskIds.difference({
-          task.id,
-        }),
+        isAllDay: event.isAllDay,
       ),
     );
-
-    if (task.recurrenceRule != null) {
-      // 重复任务：先创建/获取 detached 实例，再更新时间
-      final delayed = await _tasksRepository.delayTask(
-        entity: task,
-        delayTo: startAt.startOf(Unit.day),
-      );
-      if (delayed != null) {
-        await _tasksRepository.update(
-          task: delayed.task.copyWith(
-            startAt: Value(startAt),
-            endAt: Value(endAt),
-            isAllDay: false,
+    try {
+      if (task.recurrenceRule != null) {
+        // 分离实例使用新 ID，由任务流接替原实例，避免出现两个横条。
+        await _tasksRepository.delayTask(
+          entity: task,
+          delayTo: startAt.startOf(Unit.day),
+          schedule: (
+            startAt: startAt,
+            endAt: endAt,
+            isAllDay: event.isAllDay,
           ),
-          tags: delayed.tags,
         );
+        return;
       }
-    } else {
-      await _tasksRepository.update(
-        task: task.task.copyWith(
-          startAt: Value(startAt),
-          endAt: Value(endAt),
-          isAllDay: false,
+
+      // 拖回已乐观移除的任务时，同时恢复它的可见状态。
+      emit(
+        state.copyWith(
+          tasks: _optimisticTasksWith(updatedTask),
+          optimisticUpdatedTasks: _optimisticUpdatedTasksWith(updatedTask),
+          optimisticRemovedTaskIds: state.optimisticRemovedTaskIds.difference({
+            task.id,
+          }),
         ),
+      );
+      await _tasksRepository.update(
+        task: updatedTask.task,
         tags: task.tags,
       );
+    } catch (_) {
+      if (!emit.isDone &&
+          state.optimisticUpdatedTasks.any((t) => identical(t, updatedTask))) {
+        emit(
+          state.copyWith(
+            tasks: previousTask == null
+                ? _removeTask(state.tasks, task.id)
+                : _replaceTask(state.tasks, previousTask),
+            optimisticUpdatedTasks: previousUpdate == null
+                ? _removeTask(state.optimisticUpdatedTasks, task.id)
+                : _optimisticUpdatedTasksWith(previousUpdate),
+            optimisticRemovedTaskIds: {
+              ...state.optimisticRemovedTaskIds,
+              if (wasRemoved) task.id,
+            },
+          ),
+        );
+      }
+      rethrow;
+    } finally {
+      _justDroppedTaskIds.remove(task.id);
     }
-    _justDroppedTaskIds.remove(task.id);
   }
 
   Future<void> _onTaskAllDayScheduled(

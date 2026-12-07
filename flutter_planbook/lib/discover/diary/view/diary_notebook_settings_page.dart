@@ -99,7 +99,7 @@ class _DiaryNotebookSettingsPageState extends State<DiaryNotebookSettingsPage> {
               : _covers;
           final locale = Localizations.localeOf(context);
           return AppScaffold(
-            appBar: AppBar(title: Text(l10n.diaryEditNotebook)),
+            appBar: DuoPageBar(title: Text(l10n.diaryEditNotebook)),
             body: ListView(
               padding: const EdgeInsets.only(bottom: 40),
               children: [

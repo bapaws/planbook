@@ -146,6 +146,7 @@
   "startDate": "开始日期",
   "endDate": "结束日期",
   "duration": "时间段",
+  "multiDay": "跨天",
   "allDay": "全天",
   "notAllDay": "非全天",
   "dateFilter": "筛选",

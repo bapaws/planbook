@@ -229,9 +229,8 @@ class NotebookReaderPageState extends State<NotebookReaderPage> {
             AppScaffold(
               backgroundColor: Colors.transparent,
               showBackground: false,
-              appBar: PreferredSize(
-                preferredSize: const Size.fromHeight(kToolbarHeight),
-                child: ListenableBuilder(
+              appBar: DuoPageBar(
+                transitionBuilder: (context, child) => ListenableBuilder(
                   listenable: reader,
                   builder: (context, child) => Visibility(
                     visible: reader.controlsVisible,
@@ -240,22 +239,21 @@ class NotebookReaderPageState extends State<NotebookReaderPage> {
                     maintainAnimation: true,
                     child: child!,
                   ),
-                  child: AppBar(
-                    forceMaterialTransparency: true,
-                    automaticallyImplyLeading: false,
-                    leading: IconButton(
-                      tooltip: context.l10n.close,
-                      onPressed: closeNotebook,
-                      icon: const Icon(Icons.close),
-                    ),
-                    titleSpacing: 0,
-                    title: IgnorePointer(
-                      ignoring: _busy,
-                      child: _title(launch),
-                    ),
-                    actions: _actions(launch),
-                  ),
+                  child: child,
                 ),
+                forceMaterialTransparency: true,
+                automaticallyImplyLeading: false,
+                leading: IconButton(
+                  tooltip: context.l10n.close,
+                  onPressed: closeNotebook,
+                  icon: const Icon(Icons.close),
+                ),
+                titleSpacing: 0,
+                title: IgnorePointer(
+                  ignoring: _busy,
+                  child: _title(launch),
+                ),
+                actions: _actions(launch),
               ),
               body: AnimatedBuilder(
                 animation: animation,

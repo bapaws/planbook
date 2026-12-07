@@ -72,7 +72,7 @@ def ios_api_key_path
 end
 
 def release_aab
-  File.join(flutter_project_root, "build/app/outputs/bundle/storeRelease/app-store-release.aab")
+  File.join(flutter_project_root, "build/app/outputs/bundle/playRelease/app-play-release.aab")
 end
 
 def release_cloud_apk
@@ -87,11 +87,11 @@ end
 
 def release_cnstore_apk
   candidates = [
-    File.join(flutter_project_root, "build/app/outputs/flutter-apk/app-store-release.apk"),
-    *Dir[File.join(flutter_project_root, "build/app/outputs/apk/store/release/*.apk")],
+    File.join(flutter_project_root, "build/app/outputs/flutter-apk/app-cnstore-release.apk"),
+    *Dir[File.join(flutter_project_root, "build/app/outputs/apk/cnstore/release/*.apk")],
   ]
   apk = candidates.find { |p| File.file?(p) }
-  UI.user_error!("No store release APK found") if apk.nil?
+  UI.user_error!("No cnstore release APK found") if apk.nil?
   apk
 end
 
@@ -171,7 +171,7 @@ def build_release_appbundle
     with_clean_ruby_env do
       flutter(
         "build", "appbundle", "--release",
-        "--flavor", "store",
+        "--flavor", "play",
         "--target", "lib/main.dart"
       )
     end
@@ -197,7 +197,7 @@ def build_release_cnstore_apk
     with_clean_ruby_env do
       flutter(
         "build", "apk", "--release",
-        "--flavor", "store",
+        "--flavor", "cnstore",
         "--target", "lib/main_store.dart"
       )
     end
@@ -297,7 +297,7 @@ platform :android do
     UI.success("CN APK: #{release_cloud_apk}")
   end
 
-  desc "Build release APK for China app stores (--flavor store, no self-update)"
+  desc "Build release APK for China app stores (--flavor cnstore, no self-update)"
   lane :build_cnstore do
     build_release_cnstore_apk
     UI.success("CN store APK: #{release_cnstore_apk}")

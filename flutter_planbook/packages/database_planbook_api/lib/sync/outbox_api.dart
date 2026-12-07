@@ -51,26 +51,103 @@ class OutboxApi {
   }
 
   /// 获取待同步的记录（按创建时间排序，支持批量）
-  Future<List<SyncOutboxData>> getPending({int limit = 50}) async {
+  Future<List<SyncOutboxData>> getPending({
+    int limit = 50,
+    String? noteAccount,
+  }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    return (_db.select(_db.syncOutbox)
-          ..where(
-            (o) =>
-                o.syncedAt.isNull() &
-                (o.nextRetryAt.isNull() |
-                    o.nextRetryAt.isSmallerOrEqualValue(now)),
-          )
-          ..orderBy([(o) => OrderingTerm.asc(o.createdAt)])
-          ..limit(limit))
-        .get();
+    final outbox = _db.syncOutbox;
+    final query = _db.select(outbox)
+      ..where(
+        (o) =>
+            o.syncedAt.isNull() &
+            (o.nextRetryAt.isNull() | o.nextRetryAt.isSmallerOrEqualValue(now)),
+      )
+      ..orderBy([
+        (o) => OrderingTerm.asc(o.createdAt),
+        (o) => OrderingTerm.asc(o.id),
+      ])
+      ..limit(limit);
+    if (noteAccount != null) {
+      final parent = _db.notes;
+      final owned = _db.selectOnly(parent)
+        ..addColumns([parent.id])
+        ..where(
+          parent.id.equalsExp(outbox.recordId) &
+              parent.userId.equals(noteAccount),
+        );
+      final pending = _db.alias(_db.syncOutbox, 'pending_note');
+      final parentPending = _db.selectOnly(pending)
+        ..addColumns([pending.id])
+        ..where(
+          pending.recordId.equalsExp(outbox.recordId) &
+              pending.targetTable.equals('notes') &
+              pending.syncedAt.isNull(),
+        );
+      // 只发送最新快照。标签关联等父笔记（包括附件）提交后再同步。
+      query.where(
+        (o) =>
+            o.targetTable.isNotIn(['notes', 'note_tags']) |
+            (existsQuery(owned) &
+                _isLatestChange(o) &
+                (o.targetTable.equals('notes') |
+                    notExistsQuery(parentPending))),
+      );
+    }
+    return query.get();
+  }
+
+  Expression<bool> _isLatestChange($SyncOutboxTable outbox) {
+    final newer = _db.alias(_db.syncOutbox, 'newer_note');
+    return notExistsQuery(
+      _db.selectOnly(newer)
+        ..addColumns([newer.id])
+        ..where(
+          newer.targetTable.equalsExp(outbox.targetTable) &
+              newer.recordId.equalsExp(outbox.recordId) &
+              newer.id.isBiggerThan(outbox.id),
+        ),
+    );
+  }
+
+  Future<bool> isCurrentNoteChange(int id) async {
+    final outbox = _db.syncOutbox;
+    final row =
+        await (_db.select(outbox)..where(
+              (o) => o.id.equals(id) & o.syncedAt.isNull() & _isLatestChange(o),
+            ))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<void> markNoteSynced(SyncOutboxData item) async {
+    await _markSyncedWhere(
+      (o) =>
+          o.recordId.equals(item.recordId) &
+          o.targetTable.equals(item.targetTable) &
+          o.id.isSmallerOrEqualValue(item.id) &
+          o.syncedAt.isNull(),
+    );
+  }
+
+  Future<void> discardNoteTagChanges(String noteId) async {
+    await _markSyncedWhere(
+      (o) =>
+          o.recordId.equals(noteId) &
+          o.targetTable.equals('note_tags') &
+          o.syncedAt.isNull(),
+    );
   }
 
   /// 标记为同步成功
-  Future<void> markSynced(int outboxId) async {
+  Future<void> markSynced(int outboxId) =>
+      _markSyncedWhere((o) => o.id.equals(outboxId));
+
+  Future<void> _markSyncedWhere(
+    Expression<bool> Function($SyncOutboxTable) where,
+  ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(
-      _db.syncOutbox,
-    )..where((o) => o.id.equals(outboxId))).write(
+    await (_db.update(_db.syncOutbox)..where(where)).write(
       SyncOutboxCompanion(
         syncedAt: Value(now),
         retryCount: const Value(0),

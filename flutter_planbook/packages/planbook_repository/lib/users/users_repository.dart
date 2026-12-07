@@ -90,7 +90,10 @@ class UsersRepository {
     );
   }
 
-  bool get isFirstLaunch => userProfile?.lastLaunchAppAt == null;
+  bool get isFirstLaunch {
+    final profile = userProfile;
+    return profile != null && profile.lastLaunchAppAt == null;
+  }
 
   static const kUserProfile = '__user_profile_cache__';
 
@@ -98,16 +101,28 @@ class UsersRepository {
     required api.AppDatabase db,
     required SharedPreferences sp,
   }) async {
-    _instance = UsersRepository._(
+    final repository = UsersRepository._(
       db: db,
       sp: sp,
     );
-    await _instance!.getUserProfile();
+    _instance = repository;
+    // 保留正常的资料加载。服务不可用时让本地首页继续启动，迟到的资料仍可更新。
+    try {
+      await repository.getUserProfile().timeout(const Duration(seconds: 3));
+    } on Object catch (error) {
+      if (kDebugMode) {
+        debugPrint('启动时未能读取用户资料：${error.runtimeType}');
+      }
+    }
+    // 等待用户资料的组合流也需要收到首次事件。
+    if (!repository._onUserProfileChangeController.hasValue) {
+      repository._onUserProfileChangeController.add(null);
+    }
     // 同步当前 Supabase 用户 id 到 widget 共享存储。
     // 登录 / 注销链路本身已经在每次状态变更时写入这里，但冷启动时
     // session 可能是从磁盘恢复的（不会走 signIn 系列方法），此时 widget
     // 端拿到的 id 可能是上次会话遗留的或为空——这里做一次权威同步。
-    await _instance!._syncCurrentUserIdToWidget();
+    await repository._syncCurrentUserIdToWidget();
   }
 
   /// 把 [_supabase?.auth.currentUser?.id] 写到 widget 共享存储；
@@ -388,24 +403,28 @@ class UsersRepository {
   Future<UserProfileEntity?> _getUserProfileFromCache() async {
     final cache = _sp.getString(kUserProfile);
     if (cache == null) return null;
-    return UserProfileEntity.fromJson(cache);
+    final profile = UserProfileEntity.fromJson(cache);
+    return profile.id == user?.id ? profile : null;
   }
 
   Future<UserProfileEntity?> _getUserProfileFromSupabase() async {
+    final userId = user?.id;
+    if (userId == null) return null;
     var response = await _supabase
         ?.from('user_profiles')
         .select()
-        .eq('id', user!.id)
+        .eq('id', userId)
         .maybeSingle();
+    if (user?.id != userId) return null;
     if (response == null) {
       response = await _supabase
           ?.from('user_profiles')
           .insert({
-            'id': user!.id,
+            'id': userId,
           })
           .select()
           .maybeSingle();
-      if (response == null) return null;
+      if (response == null || user?.id != userId) return null;
     }
     final fetched = UserProfileEntity.fromMap(response);
     final fetchedUpdated = fetched.updatedAt;
@@ -413,6 +432,7 @@ class UsersRepository {
     // 强制刷新：profile 刷新（含支付/恢复后的 force 刷新）必须同步更新缓存，
     // 否则合并出来的 profile 与后续 getActiveEntitlementProductId 会不一致。
     final entitlement = await _getEntitlementRow(force: true);
+    if (user?.id != userId) return null;
     final current = userProfile;
     final marker = _diaryLooksUpdatedAt;
     // 保存前发出的刷新可能更晚返回。它的 updated_at 更早，整行都不要盖回来。

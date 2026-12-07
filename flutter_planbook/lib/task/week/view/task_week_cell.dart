@@ -7,6 +7,7 @@ import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_list_delete_dialog_listener.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/today/bloc/task_today_bloc.dart';
 import 'package:flutter_planbook/task/week/view/task_week_header.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -53,13 +54,7 @@ class TaskWeekCell extends StatelessWidget {
                 colorScheme: colorScheme,
                 isToday: isToday,
                 taskCount: count,
-                onAddTask: () {
-                  context.router.push(
-                    TaskNewRoute(
-                      dueAt: day,
-                    ),
-                  );
-                },
+                onAddTask: () => openTaskQuickAdd(context, dueAt: day),
               ),
             ),
             Expanded(
@@ -105,6 +100,11 @@ class TaskWeekCell extends StatelessWidget {
     return BlocSelector<TaskListBloc, TaskListState, List<TaskEntity>>(
       selector: (state) => state.tasks,
       builder: (context, tasks) {
+        if (tasks.isEmpty && day != null) {
+          return TaskQuickAddArea(
+            onTap: () => openTaskQuickAdd(context, dueAt: day),
+          );
+        }
         return TaskListDeleteDialogListener(
           child: ListView.builder(
             padding: const EdgeInsets.symmetric(vertical: 4),

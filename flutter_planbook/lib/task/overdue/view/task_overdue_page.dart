@@ -1,3 +1,4 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_list_bloc_provider.dart';
 import 'package:flutter_planbook/task/list/view/task_list_delete_dialog_listener.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/priority/view/task_priority_page.dart';
 import 'package:flutter_planbook/task/source/bloc/task_source_bloc.dart';
 import 'package:flutter_planbook/task/source/view/task_source_panel.dart';
@@ -51,9 +53,17 @@ class TaskOverduePage extends StatelessWidget {
                   child: switch (state.dayViewType) {
                     RootTaskViewType.list || RootTaskViewType.timeBlock =>
                       isEmpty
-                          ? AppEmptyTaskView(
+                          ? TaskQuickAddArea(
                               key: const ValueKey('overdue-empty'),
-                              title: context.l10n.taskEmptyOverdue,
+                              onTap: () => openTaskQuickAdd(
+                                context,
+                                dueAt: Jiffy.now()
+                                    .startOf(Unit.day)
+                                    .subtract(days: 1),
+                              ),
+                              child: AppEmptyTaskView(
+                                title: context.l10n.taskEmptyOverdue,
+                              ),
                             )
                           : const _TaskOverdueListPage(
                               key: ValueKey('overdue-list'),
@@ -192,7 +202,7 @@ class _TaskOverdueListPage extends StatelessWidget {
                 child: SizedBox(
                   height:
                       16 +
-                      kRootBottomBarHeight +
+                      duoBottomBarReserve(context, kRootBottomBarHeight) +
                       MediaQuery.of(context).padding.bottom,
                 ),
               ),

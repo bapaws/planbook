@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
@@ -30,10 +31,17 @@ class SplashCubit extends Cubit<SplashState> {
   }
 
   Future<void> _onPremiumRequested() async {
-    final isPremium = await AppPurchases.instance.isPremium;
+    bool? isPremium;
+    try {
+      isPremium = await AppPurchases.instance.isPremium.timeout(
+        const Duration(seconds: 3),
+      );
+    } on Object catch (error) {
+      log('启动时未能读取会员状态：${error.runtimeType}', name: 'SplashCubit');
+    }
     // 动画结束导航后 Cubit 可能已关闭，避免异步回调继续 emit
     if (isClosed) return;
-    emit(state.copyWith(isPremium: isPremium));
+    emit(state.copyWith(isPremium: isPremium, hasCheckedPremium: true));
   }
 
   Future<void> onAnimationFinished() async {

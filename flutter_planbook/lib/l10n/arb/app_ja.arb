@@ -146,6 +146,7 @@
   "startDate": "開始日",
   "endDate": "終了日",
   "duration": "所要時間",
+  "multiDay": "複数日",
   "allDay": "終日",
   "notAllDay": "終日以外",
   "dateFilter": "絞り込み",

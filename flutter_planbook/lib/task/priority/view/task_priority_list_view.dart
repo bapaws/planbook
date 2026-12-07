@@ -7,6 +7,7 @@ import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_to_priority.dart';
 import 'package:flutter_planbook/task/list/view/task_list_delete_dialog_listener.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/priority/view/task_priority_color_header.dart';
 import 'package:flutter_planbook/task/priority/view/task_priority_flag_header.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -33,7 +34,8 @@ class TaskPriorityListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final priority = context.read<TaskListBloc>().priority!;
+    final bloc = context.read<TaskListBloc>();
+    final priority = bloc.priority!;
     final colorScheme = priority.getColorScheme(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -57,6 +59,20 @@ class TaskPriorityListView extends StatelessWidget {
             child: BlocSelector<TaskListBloc, TaskListState, List<TaskEntity>>(
               selector: (state) => state.tasks,
               builder: (context, tasks) {
+                if (tasks.isEmpty) {
+                  return TaskQuickAddArea(
+                    onTap: () => openTaskQuickAdd(
+                      context,
+                      priority: priority,
+                      dueAt: switch (bloc.mode) {
+                        TaskListMode.today => bloc.state.date ?? Jiffy.now(),
+                        TaskListMode.overdue =>
+                          Jiffy.now().startOf(Unit.day).subtract(days: 1),
+                        TaskListMode.inbox || TaskListMode.tag => null,
+                      },
+                    ),
+                  );
+                }
                 return TaskListDeleteDialogListener(
                   child: ListView.builder(
                     padding: const EdgeInsets.only(right: 8),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_planbook/core/model/app_image_provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_repository/assets/assets_repository.dart';
 import 'package:planbook_repository/assets/supa_storage_image_provider.dart';
@@ -16,6 +17,7 @@ class AppNetworkImage extends StatelessWidget {
     this.placeholderIcon,
     this.placeholderColor,
     this.fit = BoxFit.cover,
+    this.thumbnail = false,
     super.key,
   });
 
@@ -24,6 +26,7 @@ class AppNetworkImage extends StatelessWidget {
   final double? height;
   final ResBucket bucket;
   final BoxFit fit;
+  final bool thumbnail;
 
   final IconData? placeholderIcon;
   final Color? placeholderColor;
@@ -47,14 +50,41 @@ class AppNetworkImage extends StatelessWidget {
         ),
       ),
     );
-    if (url == null) {
+    final path = url;
+    if (path == null) {
       return errorWidget;
     }
 
     Widget image;
-    if (url!.startsWith('assets/')) {
+    if (thumbnail) {
+      final provider = imageProviderForPath(
+        path,
+        assetsRepository: context.read<AssetsRepository?>(),
+      );
+      final logicalSize = max(
+        width != null && width!.isFinite ? width! : 0.0,
+        height != null && height!.isFinite ? height! : 0.0,
+      );
+      final pixels = logicalSize * MediaQuery.devicePixelRatioOf(context);
+      // 按尺寸分档，避免窗口的小幅变化产生大量解码缓存。
+      final decodeSize = ((pixels / 128).ceil() * 128).clamp(128, 1024);
+      image = Image(
+        image: ResizeImage(
+          provider,
+          width: decodeSize,
+          height: decodeSize,
+          policy: ResizeImagePolicy.fit,
+        ),
+        width: width,
+        height: height,
+        fit: fit,
+        frameBuilder: (context, child, frame, synchronouslyLoaded) =>
+            frame == null ? errorWidget : child,
+        errorBuilder: (context, error, stackTrace) => errorWidget,
+      );
+    } else if (path.startsWith('assets/')) {
       image = Image.asset(
-        url!,
+        path,
         width: width,
         height: height,
         fit: fit,
@@ -66,9 +96,9 @@ class AppNetworkImage extends StatelessWidget {
       // These URLs usually need authenticated access to Supabase storage.
       // Use SupaStorageImageProvider directly, instead of "network fetch
       // -> error -> downloadImage()" fallback.
-      if (url!.contains(AssetsRepository.host)) {
+      if (path.contains(AssetsRepository.host)) {
         image = Image(
-          image: SupaStorageImageProvider(url: url!, repository: repo),
+          image: SupaStorageImageProvider(url: path, repository: repo),
           width: width,
           height: height,
           fit: fit,
@@ -78,7 +108,7 @@ class AppNetworkImage extends StatelessWidget {
         );
       } else {
         image = CachedNetworkImage(
-          imageUrl: url!,
+          imageUrl: path,
           width: width,
           height: height,
           fit: fit,
@@ -88,6 +118,6 @@ class AppNetworkImage extends StatelessWidget {
       }
     }
 
-    return Hero(tag: url!, child: image);
+    return Hero(tag: path, child: image);
   }
 }

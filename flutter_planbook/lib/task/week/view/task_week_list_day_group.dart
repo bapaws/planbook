@@ -111,6 +111,7 @@ class _TaskWeekListDayGroupBody extends StatelessWidget {
               ),
             ),
             TaskWeekListDayTasksSliver(
+              day: day,
               colorScheme: colorScheme,
               crossAxisCount: crossAxisCount,
               isDemo: isDemo,

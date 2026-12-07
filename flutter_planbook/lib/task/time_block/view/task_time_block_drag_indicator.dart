@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_metrics.dart';
 
-/// 拖拽落点时间指示器：左侧高亮时间 + 横贯网格的指示线
+/// 拖拽落点时间指示器：固定时间标签，可显示横贯网格的指示线。
 class TaskTimeBlockDragIndicator extends StatelessWidget {
   const TaskTimeBlockDragIndicator({
     required this.minutes,
     required this.label,
+    this.showLine = true,
     super.key,
   });
 
   final int minutes;
   final String label;
+  final bool showLine;
 
   @override
   Widget build(BuildContext context) {
@@ -57,12 +59,13 @@ class TaskTimeBlockDragIndicator extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(
-              child: Container(
-                height: 2,
-                color: color,
+            if (showLine)
+              Expanded(
+                child: Container(
+                  height: 2,
+                  color: color,
+                ),
               ),
-            ),
           ],
         ),
       ),

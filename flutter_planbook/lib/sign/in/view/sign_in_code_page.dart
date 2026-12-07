@@ -144,6 +144,7 @@ class _SignInCodePageState extends State<SignInCodePage> {
       child: Form(
         key: _formKey,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(

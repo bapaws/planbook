@@ -50,8 +50,7 @@ class _SplashPageViewState extends State<_SplashPageView> {
 
   void _handleNavigation({SplashState? state}) {
     final splashState = state ?? context.read<SplashCubit>().state;
-    final isPremium = splashState.isPremium;
-    if (isPremium == null) return;
+    if (!splashState.hasCheckedPremium) return;
 
     final isLoggedIn = splashState.isLoggedIn;
     if (!isLoggedIn) {
@@ -60,7 +59,7 @@ class _SplashPageViewState extends State<_SplashPageView> {
     }
 
     final launchedCount = splashState.launchedCount;
-    if (!isPremium && _shouldShowPaywall(launchedCount)) {
+    if (splashState.isPremium == false && _shouldShowPaywall(launchedCount)) {
       context.router.replaceAll([
         const RootHomeRoute(),
         const AppPurchasesRoute(),
@@ -71,7 +70,7 @@ class _SplashPageViewState extends State<_SplashPageView> {
   }
 
   void _onSplashStateChanged(BuildContext context, SplashState state) {
-    if (state.status != PageStatus.success || state.isPremium == null) return;
+    if (state.status != PageStatus.success || !state.hasCheckedPremium) return;
 
     final appBloc = context.read<AppBloc>();
     if (appBloc.state.isInitialized) {
@@ -101,8 +100,8 @@ class _SplashPageViewState extends State<_SplashPageView> {
         // 动画结束与会员状态查询是并行的，任一晚到都要能触发导航
         listenWhen: (p, c) =>
             c.status == PageStatus.success &&
-            c.isPremium != null &&
-            (p.status != c.status || p.isPremium != c.isPremium),
+            c.hasCheckedPremium &&
+            (p.status != c.status || !p.hasCheckedPremium),
         listener: _onSplashStateChanged,
         child: const _ThemedSplashContent(),
       ),

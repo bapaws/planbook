@@ -83,6 +83,7 @@ class _SignUpPageState extends State<SignUpPage> {
       child: Form(
         key: _formKey,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 标题

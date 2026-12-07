@@ -1,7 +1,10 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/drift.dart' show OrderingMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/app/bloc/app_bloc.dart';
 import 'package:flutter_planbook/app/model/app_seed_colors.dart';
@@ -10,10 +13,12 @@ import 'package:flutter_planbook/discover/bookshelf/view/notebook_flight.dart';
 import 'package:flutter_planbook/discover/cover/repository/discover_cover_repository.dart';
 import 'package:flutter_planbook/l10n/gen/app_localizations.dart';
 import 'package:flutter_planbook/root/discover/bloc/root_discover_bloc.dart';
+import 'package:flutter_planbook/root/discover/model/root_discover_tab.dart';
 import 'package:flutter_planbook/root/home/view/root_home_bottom_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:planbook_repository/planbook_repository.dart';
+import 'package:pull_down_button/pull_down_button.dart';
 
 class _Notes extends Mock implements NotesRepository {}
 
@@ -27,29 +32,23 @@ class _Covers extends Mock implements DiscoverCoverRepository {}
 
 class _App extends MockBloc<AppEvent, AppState> implements AppBloc {}
 
-/// 模拟主页的懒加载 Tab 与底部悬浮导航，首次切换才挂载真实发现页。
+/// 模拟主页的懒加载 Tab 与随窗口换边的导航，首次切换才挂载真实发现页。
 class _TabHost extends StatelessWidget {
   const _TabHost();
 
   @override
   Widget build(BuildContext context) => AppPageScaffold(
+    useHorizontalSafeArea: false,
     child: AutoTabsRouter(
       routes: const [PageRouteInfo('TaskPlaceholder'), RootDiscoverRoute()],
       transitionBuilder: (context, child, animation) => FadeTransition(
         opacity: animation,
         child: child,
       ),
-      builder: (context, child) => Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          child,
-          const Positioned(
-            left: 24,
-            right: 24,
-            bottom: 22,
-            child: RootHomeBottomBar(),
-          ),
-        ],
+      builder: (context, child) => DuoNavigationLayout(
+        sideHeight: RootHomeBottomBar.sideHeight,
+        navigationBuilder: (_, axis) => RootHomeBottomBar(axis: axis),
+        child: child,
       ),
     ),
   );
@@ -152,8 +151,14 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    await tester.binding.setSurfaceSize(const Size(390, 844));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const channel = MethodChannel('app_hub_duo/navigation_bar_edge');
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final view = tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(390, 844);
+    addTearDown(view.reset);
     await tester.pumpWidget(
       MultiRepositoryProvider(
         providers: [
@@ -172,29 +177,87 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             routerConfig: router.config(),
+            builder: (context, child) =>
+                DuoNavigationScope(child: EasyLoading.init()(context, child)),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tapAt(
-      tester.getTopLeft(find.byType(RootHomeBottomBar)) +
-          const Offset(
-            kRootBottomBarItemWidth * 1.5,
-            kRootBottomBarItemHeight / 2,
-          ),
-    );
+    await tester.tap(find.byKey(const ValueKey(RootHomeTab.journal)));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Open'), findsOneWidget);
-    for (var repeat = 0; repeat < 2; repeat++) {
+    final menu = find.byType(DuoPageIconButton);
+    final close = find.byTooltip('Close');
+    for (final edge in ['right', 'left']) {
+      final right = edge == 'right';
+      final safe = FakeViewPadding(
+        left: right ? 0 : 84,
+        right: right ? 84 : 0,
+        bottom: 34,
+      );
+      view
+        ..physicalSize = right ? const Size(466, 678) : const Size(951, 669)
+        ..padding = safe
+        ..viewPadding = safe;
+      await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'edge': edge,
+          'statusBottom': 174,
+        }),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<RootHomeBottomBar>(find.byType(RootHomeBottomBar)).axis,
+        Axis.vertical,
+      );
+      final left = right ? 382.0 : 0.0;
+      final end = right ? 466.0 : 84.0;
+      void expectInRail(Finder button) {
+        expect(button.hitTestable(), findsOneWidget);
+        final bounds = tester.getRect(button);
+        expect(bounds.left, greaterThanOrEqualTo(left));
+        expect(bounds.right, lessThanOrEqualTo(end));
+        expect(bounds.top, greaterThan(174));
+      }
+
+      expectInRail(menu);
+      expect(find.text('Open').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
+
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Close'));
+      expect(menu.hitTestable(), findsNothing);
+      expectInRail(close);
+      expect(find.bySemanticsLabel('Export journal PDF'), findsOneWidget);
+      await tester.tap(close);
       await tester.pumpAndSettle();
+
       expect(tester.takeException(), isNull);
+      expect(close, findsNothing);
+      expectInRail(menu);
+      expect(find.bySemanticsLabel('New Note'), findsOneWidget);
     }
+    final tabs = AutoTabsRouter.of(tester.element(menu))
+      ..setActiveIndex(RootDiscoverTab.summaryMindMap.index);
+    await tester.pumpAndSettle();
+    clearInteractions(notes);
+    final more = find.byType(PullDownButton);
+    expect(tabs.current.name, DiscoverSummaryRoute.name);
+    expect(more, findsOneWidget);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('This Week'));
+    await tester.pumpAndSettle();
+    verify(() => notes.getNoteByFocusAt(any(), type: NoteType.yearlySummary))
+        .called(1);
+    verifyNever(
+      () => notes.getNoteByFocusAt(any(), type: NoteType.yearlyFocus),
+    );
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

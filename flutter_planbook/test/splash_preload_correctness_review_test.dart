@@ -53,7 +53,7 @@ void main() {
     tasks: [task.toJson()],
     now: day.add(hours: 7).dateTime.millisecondsSinceEpoch,
     zone: 'Asia/Shanghai',
-    isAndroid: false,
+    androidScheduleMode: null,
   )).map((p) => (p.key, p.title, p.at, p.payload)).toList();
 
   Future<void> insertSeries(RecurrenceRule rule) => db

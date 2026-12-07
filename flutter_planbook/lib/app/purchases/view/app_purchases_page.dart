@@ -14,7 +14,6 @@ import 'package:flutter_planbook/l10n/gen/app_localizations.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 @RoutePage()
@@ -98,9 +97,9 @@ class _AppPurchasesPage extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
         title: AppProView(
           style: theme.appBarTheme.titleTextStyle,
         ),

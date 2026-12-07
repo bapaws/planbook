@@ -25,6 +25,8 @@ class TaskNewPage extends StatelessWidget {
   });
 
   final TaskEntity? initialTask;
+
+  /// 非全天任务使用此值的时刻作为开始时间。
   final Jiffy? dueAt;
   final TaskPriority? priority;
   final List<TagEntity> initialTags;
@@ -196,7 +198,7 @@ class _TaskNewPageState extends State<_TaskNewPage> {
     final textTheme = Theme.of(context).textTheme;
     final l10n = context.l10n;
     final query = MediaQuery.of(context);
-    final maxHeight = query.size.height - query.padding.vertical;
+    final maxHeight = query.size.height - query.padding.top;
     return AppPageScaffold(
       constraints: BoxConstraints(
         maxHeight: maxHeight,
@@ -219,33 +221,35 @@ class _TaskNewPageState extends State<_TaskNewPage> {
             },
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _titleController,
-            focusNode: _titleFocusNode,
-            decoration: InputDecoration(
-              hintText: l10n.taskTitleHint,
-              hintStyle: textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[400],
+          Flexible(
+            child: TextField(
+              controller: _titleController,
+              focusNode: _titleFocusNode,
+              decoration: InputDecoration(
+                hintText: l10n.taskTitleHint,
+                hintStyle: textTheme.bodyLarge?.copyWith(
+                  color: Colors.grey[400],
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                ),
+                isDense: true,
               ),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
+              minLines: 3,
+              maxLines: 20,
+              style: textTheme.bodyLarge?.copyWith(
+                color: colorScheme.onSurface,
               ),
-              isDense: true,
+              onChanged: (value) {
+                context.read<TaskNewCubit>().onTitleChanged(value);
+              },
             ),
-            minLines: 3,
-            maxLines: 20,
-            style: textTheme.bodyLarge?.copyWith(
-              color: colorScheme.onSurface,
-            ),
-            onChanged: (value) {
-              context.read<TaskNewCubit>().onTitleChanged(value);
-            },
           ),
           const SizedBox(height: 12),
           TaskNewBottomBar(focusNode: _titleFocusNode),
           SizedBox(
-            height: MediaQuery.of(context).viewInsets.bottom,
+            height: query.padding.bottom + query.viewInsets.bottom,
           ),
           // BlocSelector<TaskNewCubit, TaskNewState, TaskNewFocus>(
           //   selector: (state) => state.focus,

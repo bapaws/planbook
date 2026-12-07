@@ -24,9 +24,6 @@ abstract final class TaskTimeBlockMetrics {
   /// 上下边缘拖拽热区高度
   static const double resizeHandleHeight = 14;
 
-  /// 矮于此高度时不启用边缘调时长，优先长按拖动改开始时间
-  static const double minHeightForResizeHandles = hourHeight * 0.5;
-
   /// 拖拽靠近视口上下边缘多少像素内触发自动滚动
   static const double autoScrollEdgeExtent = 72;
 

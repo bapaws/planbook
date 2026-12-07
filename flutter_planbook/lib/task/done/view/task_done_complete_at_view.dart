@@ -15,8 +15,10 @@ class TaskDoneCompleteAtView extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return BlocSelector<TaskDoneCubit, TaskDoneState, Jiffy?>(
       selector: (state) => state.completedAt ?? Jiffy.now(),
-      builder: (context, completedAt) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context, completedAt) => Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 6,
+        runSpacing: 6,
         children: [
           CupertinoButton(
             padding: const EdgeInsets.symmetric(
@@ -58,7 +60,6 @@ class TaskDoneCompleteAtView extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
           CupertinoButton(
             padding: const EdgeInsets.symmetric(
               horizontal: 8,

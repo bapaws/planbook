@@ -493,6 +493,49 @@ void main() {
       expect(originalActivity!.deletedAt, isNotNull);
     });
 
+    test('跨天排期只改变选中的重复任务实例', () async {
+      final today = Jiffy.now().startOf(Unit.day);
+      final original =
+          _testTask(
+            id: 'recurring-span',
+            title: '重复任务',
+            startAt: today.add(hours: 9),
+          ).copyWith(
+            endAt: Value(today.add(hours: 10)),
+            recurrenceRule: const Value(
+              RecurrenceRule(frequency: RecurrenceFrequency.daily),
+            ),
+          );
+      await repository.create(task: original);
+      await repository.prepareForHome(date: today);
+
+      final occurrenceAt = today.add(days: 2);
+      final entity = (await repository.getTaskEntityById(
+        original.id,
+        occurrenceAt: occurrenceAt,
+      ))!;
+      final end = occurrenceAt.add(days: 1).endOf(Unit.day);
+      final detached = (await repository.delayTask(
+        entity: entity,
+        delayTo: occurrenceAt,
+        schedule: (startAt: occurrenceAt, endAt: end, isAllDay: true),
+      ))!;
+
+      expect(detached.id, isNot(original.id));
+      expect(detached.task.detachedFromTaskId, original.id);
+      expect(detached.startAt?.isSame(occurrenceAt), isTrue);
+      expect(detached.endAt?.isSame(end, unit: Unit.second), isTrue);
+      expect(detached.isAllDay, isTrue);
+      final occurrences = await (db.select(
+        db.taskOccurrences,
+      )..where((row) => row.taskId.equals(original.id))).get();
+      TaskOccurrence occurrenceOn(Jiffy day) => occurrences.singleWhere(
+        (row) => row.occurrenceAt.isSame(day, unit: Unit.day),
+      );
+      expect(occurrenceOn(occurrenceAt).deletedAt, isNotNull);
+      expect(occurrenceOn(occurrenceAt.add(days: 1)).deletedAt, isNull);
+    });
+
     test('updateTaskPriority changes priority', () async {
       final task = _testTask(
         id: 'task-5',

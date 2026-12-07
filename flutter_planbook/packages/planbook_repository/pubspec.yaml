@@ -20,6 +20,7 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   internet_connection_checker: ^3.0.1
   jiffy: ^6.4.3
+  path: ^1.9.1
   planbook_api:
     path: ../planbook_api
   planbook_core:

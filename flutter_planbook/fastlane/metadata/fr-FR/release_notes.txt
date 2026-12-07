@@ -1,8 +1,7 @@
 Nouveautés :
-- Nouveau journal à pages à feuilleter
-- Démarrage plus rapide et améliorations des performances
-- Correctifs de problèmes connus
-
+• Nouvelle vue hebdomadaire par blocs horaires
+• Ajoutez rapidement des tâches.
 Mises à jour récentes :
-- Nouveau widget de vue semaine
-- Nouveau widget Blocs horaires
+• Nouveau journal à pages à feuilleter
+• Nouveau widget de vue semaine
+• Nouveau widget Blocs horaires

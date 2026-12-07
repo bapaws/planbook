@@ -146,6 +146,7 @@
   "startDate": "Data di inizio",
   "endDate": "Data di fine",
   "duration": "Durata",
+  "multiDay": "Più giorni",
   "allDay": "Tutto il giorno",
   "notAllDay": "Non tutto il giorno",
   "dateFilter": "Filtro",

@@ -291,6 +291,7 @@ class _TimelineNoteImages extends StatelessWidget {
         url: url,
         width: width,
         height: height,
+        thumbnail: true,
       ),
     );
   }

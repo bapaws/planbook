@@ -1,8 +1,12 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/bloc/app_bloc.dart';
 import 'package:planbook_api/settings/app_background_entity.dart';
+
+export 'package:app_hub_duo/app_hub_duo.dart'
+    show DuoPageBackButton, DuoPageBar, DuoPageIconButton, DuoPageLayout;
 
 class AppPageScaffold extends StatelessWidget {
   AppPageScaffold({
@@ -12,6 +16,7 @@ class AppPageScaffold extends StatelessWidget {
     BoxConstraints? constraints,
     this.borderRadius,
     this.padding,
+    this.useHorizontalSafeArea = true,
     super.key,
     this.clipBehavior = Clip.none,
   }) : constraints = (width != null || height != null)
@@ -20,6 +25,7 @@ class AppPageScaffold extends StatelessWidget {
            : constraints;
 
   final Widget child;
+  final bool useHorizontalSafeArea;
   final BoxConstraints? constraints;
   final Clip clipBehavior;
 
@@ -51,7 +57,7 @@ class AppPageScaffold extends StatelessWidget {
             borderRadius: borderRadius,
           ),
           padding: padding,
-          child: child,
+          child: useHorizontalSafeArea ? DuoPageContent(child: child) : child,
         );
       },
     );
@@ -63,6 +69,7 @@ class AppScaffold extends StatelessWidget {
     super.key,
     this.scaffoldKey,
     this.appBar,
+    this.sideActions = const [],
     this.body,
     this.floatingActionButton,
     this.floatingActionButtonLocation,
@@ -94,6 +101,7 @@ class AppScaffold extends StatelessWidget {
   final bool extendBody;
   final bool extendBodyBehindAppBar;
   final PreferredSizeWidget? appBar;
+  final List<Widget> sideActions;
   final Widget? body;
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
@@ -153,12 +161,16 @@ class AppScaffold extends StatelessWidget {
       restorationId: restorationId,
     );
 
-    if (!showBackground) {
-      return scaffold;
-    }
+    final page = DuoPageLayout(
+      appBar: appBar,
+      sideActions: sideActions,
+      child: scaffold,
+    );
+    if (!showBackground) return page;
 
     return AppPageScaffold(
-      child: scaffold,
+      useHorizontalSafeArea: false,
+      child: page,
     );
   }
 }

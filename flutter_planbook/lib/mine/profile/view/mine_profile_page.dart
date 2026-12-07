@@ -17,7 +17,6 @@ import 'package:flutter_planbook/settings/home/view/settings_row.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
@@ -55,9 +54,9 @@ class _MineProfilePage extends StatelessWidget {
     final theme = Theme.of(context);
 
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
         actions: [
           PullDownButton(
             buttonBuilder: (context, show) => CupertinoButton(

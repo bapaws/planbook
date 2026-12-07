@@ -153,6 +153,7 @@ class NoteListTile extends StatelessWidget {
           child: AppNetworkImage(
             url: images[0],
             height: 200,
+            thumbnail: true,
           ),
         ),
       );
@@ -206,6 +207,7 @@ class NoteListTile extends StatelessWidget {
                               url: images[row * crossAxisCount + col],
                               width: imageSize,
                               height: imageSize,
+                              thumbnail: true,
                             ),
                           ),
                         ),

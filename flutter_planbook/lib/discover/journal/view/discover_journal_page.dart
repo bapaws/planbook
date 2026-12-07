@@ -262,12 +262,14 @@ class _DiscoverJournalPage extends StatelessWidget {
         children: [
           Column(
             children: [
-              const Spacer(),
-              _DiscoverJournalContent(
-                controller: controller,
-                coverKey: coverKey,
+              Expanded(
+                child: Center(
+                  child: _DiscoverJournalContent(
+                    controller: controller,
+                    coverKey: coverKey,
+                  ),
+                ),
               ),
-              const Spacer(),
               SizedBox(
                 height: NotebookPageNavigation.bookReserve(context),
               ),

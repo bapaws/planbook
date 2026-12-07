@@ -23,10 +23,10 @@ class SettingsLanguagePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.language),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocSelector<AppBloc, AppState, Locale?>(
         selector: (state) => state.locale,

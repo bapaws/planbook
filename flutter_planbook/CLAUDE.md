@@ -20,8 +20,8 @@ The app has three entry points wired to Android flavors. `AppChannel.instance.ty
 | Channel | Target | Flavor | Purpose |
 |---|---|---|---|
 | `main` | `lib/main.dart` | — | iOS App Store / development |
-| `store` | `lib/main.dart` | `store` | Google Play |
-| `store` | `lib/main_store.dart` | `store` | 国内市场 (Xiaomi/VIVO) |
+| `play` | `lib/main.dart` | `play` | Google Play |
+| `cnstore` | `lib/main_store.dart` | `cnstore` | 国内市场 (Xiaomi/VIVO) |
 | `cloud` | `lib/main_cloud.dart` | `cloud` | 自分发 (Tencent Cloud) |
 
 Flutter build / run:
@@ -31,17 +31,18 @@ Flutter build / run:
 fvm flutter build ipa --target lib/main.dart
 
 # Google Play
-fvm flutter build appbundle --target lib/main.dart --flavor store
+fvm flutter build appbundle --target lib/main.dart --flavor play
 
 # 国内应用市场（小米、VIVO）
-fvm flutter build apk --flavor store --target lib/main_store.dart
+fvm flutter build apk --flavor cnstore --target lib/main_store.dart
 
 # 自分发（腾讯云存储）
 fvm flutter build apk --flavor cloud --target lib/main_cloud.dart
 
 # Development on a connected device/simulator
-fvm flutter run --target lib/main.dart                    # iOS / generic Android
-fvm flutter run --target lib/main_store.dart --flavor store
+fvm flutter run --target lib/main.dart                    # iOS
+fvm flutter run --target lib/main.dart --flavor play
+fvm flutter run --target lib/main_store.dart --flavor cnstore
 fvm flutter run --target lib/main_cloud.dart --flavor cloud
 ```
 
@@ -52,12 +53,12 @@ bundle exec fastlane ios beta            # TestFlight（递增 pubspec build + I
 bundle exec fastlane ios upload_beta     # 只上传已有 IPA
 bundle exec fastlane ios release         # App Store（binary + fastlane/metadata）
 bundle exec fastlane ios metadata        # 只上传 App Store 文案
-bundle exec fastlane android beta        # Play 内部测试（store flavor AAB）
+bundle exec fastlane android beta        # Play 内部测试（play flavor AAB）
 bundle exec fastlane android upload_beta # 只上传已有 AAB
 bundle exec fastlane android deploy      # Play 正式版
 bundle exec fastlane android metadata    # 只上传 Play 商店文案
 bundle exec fastlane android build_cn    # 国内自分发 APK（cloud + main_cloud.dart）
-bundle exec fastlane android build_cnstore # 国内应用市场 APK（store + main_store.dart）
+bundle exec fastlane android build_cnstore # 国内应用市场 APK（cnstore + main_store.dart）
 ```
 
 Store metadata lives under `fastlane/metadata/`. App Store Connect API key: `fastlane/AuthKey.json` (gitignored). Play API key: `fastlane/play-api.json` or `SUPPLY_JSON_KEY_PATH`. Retry an upload without bumping `pubspec.yaml` via `SKIP_FLUTTER_BUILD_BUMP=1`.

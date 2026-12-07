@@ -21,19 +21,23 @@ class RootTaskWeekTitleView extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-          onPressed: () {
-            context.read<TaskWeekBloc>().add(
-              TaskWeekDateSelected(date: Jiffy.now()),
-            );
-          },
-          child: BlocSelector<TaskWeekBloc, TaskWeekState, Jiffy>(
-            selector: (state) => state.date,
-            builder: (context, date) => Text(
-              _buildTimelineTitle(context, date),
-              style: theme.appBarTheme.titleTextStyle,
+        Flexible(
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            onPressed: () {
+              context.read<TaskWeekBloc>().add(
+                TaskWeekDateSelected(date: Jiffy.now()),
+              );
+            },
+            child: BlocSelector<TaskWeekBloc, TaskWeekState, Jiffy>(
+              selector: (state) => state.date,
+              builder: (context, date) => Text(
+                _buildTimelineTitle(context, date),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.appBarTheme.titleTextStyle,
+              ),
             ),
           ),
         ),

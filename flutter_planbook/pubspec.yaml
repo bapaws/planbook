@@ -1,6 +1,6 @@
 name: flutter_planbook
 description: A Very Good Project created by Very Good CLI.
-version: 3.3.0+166
+version: 3.3.2+170
 publish_to: none
 
 environment:
@@ -15,6 +15,11 @@ dependencies:
       url: https://github.com/bapaws/app_hub.git
       path: client/flutter/app_hub
       ref: 0c68482b12a2b22124de57560770eac3d5e03856
+  app_hub_duo:
+    git:
+      url: https://github.com/bapaws/app_hub.git
+      path: client/flutter/app_hub_duo
+      ref: app_hub_duo-v1.0.4
   app_links: ^6.4.1
   app_settings: ^7.0.0
   audioplayers: ^6.5.1

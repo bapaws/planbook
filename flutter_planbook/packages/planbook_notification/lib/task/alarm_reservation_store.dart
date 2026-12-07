@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// 独立设备账本，不进入业务 SQLite 或云端同步。
 abstract interface class AlarmReservationStore {
@@ -88,12 +89,14 @@ class AlarmPlan {
     required this.title,
     required this.at,
     required this.payload,
+    this.androidScheduleMode,
   });
   final String key;
   final String scope;
   final String title;
   final int at;
   final String payload;
+  final AndroidScheduleMode? androidScheduleMode;
 }
 
 /// 原生成功与账本写入不构成一个事务；通过系统 payload 在重试时校正。
@@ -165,6 +168,8 @@ class AlarmReservationReconciler {
     required bool full,
     required Set<String> scopes,
     required void Function() validate,
+    Future<Set<String>> Function(Map<String, String>)? keepPending,
+    bool refreshFuture = false,
   }) async {
     validate();
     final state = await _read();
@@ -189,6 +194,17 @@ class AlarmReservationReconciler {
     state['entries'] = entries;
     reserved.addAll(entries.values.map((e) => (e as Map)['id'] as int));
     final wanted = {for (final plan in plans) plan.key: plan};
+    final keptPending = keepPending == null
+        ? const <String>{}
+        : await keepPending({
+            for (final entry in entries.entries)
+              if (!wanted.containsKey(entry.key) &&
+                  (full || scopes.contains((entry.value as Map)['scope'])))
+                if (system[(entry.value as Map)['id']]
+                    case final String payload)
+                  entry.key: payload,
+          });
+    validate();
     for (final plan in plans) {
       final previous = entries[plan.key] as Map?;
       var nextId = state['nextId'] as int;
@@ -217,7 +233,9 @@ class AlarmReservationReconciler {
         final entry = entries[key] as Map;
         final id = entry['id'] as int;
         final plan = wanted[key];
-        if (plan == null && (full || scopes.contains(entry['scope']))) {
+        if (plan == null &&
+            !keptPending.contains(key) &&
+            (full || scopes.contains(entry['scope']))) {
           if (system.containsKey(id)) {
             await cancel(id);
             changed = true;
@@ -232,7 +250,7 @@ class AlarmReservationReconciler {
       for (final plan in plans) {
         validate();
         final id = (entries[plan.key] as Map)['id'] as int;
-        if (plan.at > _now() && system[id] != plan.payload) {
+        if (plan.at > _now() && (refreshFuture || system[id] != plan.payload)) {
           try {
             await schedule(id, plan);
             changed = true;

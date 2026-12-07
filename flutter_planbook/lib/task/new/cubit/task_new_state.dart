@@ -35,13 +35,7 @@ final class TaskNewState extends Equatable {
     bool? isAllDay,
   }) {
     final resolvedIsAllDay = task?.isAllDay ?? isAllDay ?? true;
-    final initialStartAt =
-        task?.startAt ??
-        (dueAt == null
-            ? null
-            : resolvedIsAllDay
-            ? dueAt
-            : dueAt.startOf(Unit.day).add(hours: 9));
+    final initialStartAt = task?.startAt ?? dueAt;
     return TaskNewState(
       initialTask: task,
       title: task?.title ?? '',

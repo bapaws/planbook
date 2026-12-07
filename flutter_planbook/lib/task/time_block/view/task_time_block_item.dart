@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
@@ -7,10 +6,11 @@ import 'package:flutter_planbook/core/model/task_priority_x.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_operation.dart';
-import 'package:flutter_planbook/task/service/task_action_service.dart';
 import 'package:flutter_planbook/task/time_block/bloc/task_time_block_bloc.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_layout_item.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_metrics.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_completion_button.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_selection.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/entity/task_entity.dart';
 
@@ -56,10 +56,6 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
   double get _displayTop => _resizeTop ?? item.top;
 
   double get _displayHeight => _resizeHeight ?? item.height;
-
-  /// 完成按钮尺寸（适配矮块）
-  static const double _completeIconSize = 15;
-  static const double _completeHitSize = 26;
 
   @override
   void initState() {
@@ -116,18 +112,52 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
 
     final availableWidth = widget.parentWidth * item.widthFactor;
     final left = widget.parentWidth * (item.columnIndex / item.columnCount);
-    // 正在调时长时必须保留热区，否则缩到阈值以下会把 GestureDetector
-    // 从树上拆掉，触发 cancel，之后再也无法拖边缘。
-    final isResizing = _resizeTop != null;
-    final isShort =
-        !isResizing &&
-        _displayHeight < TaskTimeBlockMetrics.minHeightForResizeHandles;
-    // 高块 / 拖拽中：上下都能调；矮块闲置：只留底边以便拉长，其余留给长按拖动
-    final showTopHandle = !isShort;
-    const showBottomHandle = true;
-    final handleHeight = isShort
-        ? 10.0
-        : TaskTimeBlockMetrics.resizeHandleHeight;
+    final selection = widget.isDemo ? null : TaskTimeBlockSelection.of(context);
+    final isSelected =
+        selection?.isSelected(item.task, dayStart: widget.dayStart) ?? false;
+    const completionWidth = TaskTimeBlockCompletionButton.hitSize;
+    final showCompletion =
+        !widget.isCompact && availableWidth >= completionWidth * 2;
+    // 矮块也保留两端热区，并给中间留出点击和长按的位置。
+    final handleHeight = (_displayHeight / 3).clamp(
+      0.0,
+      TaskTimeBlockMetrics.resizeHandleHeight,
+    );
+
+    void onTap() => selection?.selectOrOpen(
+      item.task,
+      openDetails: () => _openTaskDetail(context),
+      dayStart: widget.dayStart,
+    );
+
+    Widget handle({required bool fromStart}) => Positioned(
+      top: fromStart ? 0 : null,
+      bottom: fromStart ? null : 0,
+      left: 0,
+      right: fromStart && showCompletion ? completionWidth : 0,
+      height: handleHeight,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeRow,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          onVerticalDragStart: (_) => _beginResize(),
+          onVerticalDragUpdate: fromStart
+              ? _onTopResizeUpdate
+              : _onBottomResizeUpdate,
+          onVerticalDragEnd: (_) => _commitResize(resizeStart: fromStart),
+          onVerticalDragCancel: _cancelResize,
+          child: Align(
+            alignment: fromStart ? Alignment.topCenter : Alignment.bottomCenter,
+            child: SizedBox(
+              width: 14,
+              height: 2,
+              child: ColoredBox(color: colorScheme.primary),
+            ),
+          ),
+        ),
+      ),
+    );
 
     final content = Stack(
       clipBehavior: Clip.none,
@@ -158,8 +188,12 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
             ),
             childWhenDragging: Opacity(
               opacity: 0.3,
-              child: _buildBlockContent(colorScheme),
+              child: _buildBlockContent(
+                colorScheme,
+                showCompletion: showCompletion,
+              ),
             ),
+            onDragStarted: selection?.clear,
             // 与 TaskDraggable 一致：move 被外部目标接受后乐观移除，
             // 避免拖到侧栏后残影闪回原位。
             onDragCompleted: () {
@@ -170,60 +204,32 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
                 TaskListTaskDragCompleted(task: item.task),
               );
             },
-            child: GestureDetector(
-              onTap: () => _openTaskDetail(context),
-              child: _buildBlockContent(colorScheme),
+            child: Semantics(
+              selected: isSelected,
+              child: GestureDetector(
+                onTap: onTap,
+                child: _buildBlockContent(
+                  colorScheme,
+                  showCompletion: showCompletion,
+                  isSelected: isSelected,
+                ),
+              ),
             ),
           ),
         ),
         // 窄列给任务标题留出空间，完成入口在任务详情中。
-        if (!widget.isCompact)
+        if (showCompletion)
           Positioned(
             top: 0,
             right: 0,
-            child: CupertinoButton(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(_completeHitSize, _completeHitSize),
-              onPressed: _toggleCompleted,
-              child: Icon(
-                _isCompleted
-                    ? CupertinoIcons.checkmark_circle_fill
-                    : CupertinoIcons.circle,
-                size: _completeIconSize,
-                color: _isCompleted ? colorScheme.outline : colorScheme.primary,
-              ),
+            child: TaskTimeBlockCompletionButton(
+              task: item.task,
+              isCompleted: _isCompleted,
+              color: _isCompleted ? colorScheme.outline : colorScheme.primary,
+              onToggle: () => setState(() => _isCompleted = !_isCompleted),
             ),
           ),
-        if (showTopHandle)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: widget.isCompact ? 0 : _completeHitSize,
-            height: handleHeight,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: (_) => _beginResize(),
-              onVerticalDragUpdate: _onTopResizeUpdate,
-              onVerticalDragEnd: (_) => _commitResize(resizeStart: true),
-              onVerticalDragCancel: _cancelResize,
-              child: SizedBox(height: handleHeight),
-            ),
-          ),
-        if (showBottomHandle)
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: handleHeight,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: (_) => _beginResize(),
-              onVerticalDragUpdate: _onBottomResizeUpdate,
-              onVerticalDragEnd: (_) => _commitResize(resizeStart: false),
-              onVerticalDragCancel: _cancelResize,
-              child: SizedBox(height: handleHeight),
-            ),
-          ),
+        if (isSelected) ...[handle(fromStart: true), handle(fromStart: false)],
       ],
     );
 
@@ -244,7 +250,11 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
     );
   }
 
-  Widget _buildBlockContent(ColorScheme colorScheme) {
+  Widget _buildBlockContent(
+    ColorScheme colorScheme, {
+    required bool showCompletion,
+    bool isSelected = false,
+  }) {
     final timeLabel = _resizeTop != null
         ? '${_displayStartAt().toLocal().jm} - ${_displayEndAt().toLocal().jm}'
         : item.timeRangeLabel;
@@ -253,12 +263,23 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
       // 右侧给完成按钮留空，避免标题与按钮重叠
       padding: widget.isCompact
           ? const EdgeInsets.all(3)
-          : const EdgeInsets.fromLTRB(5, 5, _completeHitSize, 5),
+          : EdgeInsets.fromLTRB(
+              5,
+              5,
+              showCompletion ? TaskTimeBlockCompletionButton.hitSize : 5,
+              5,
+            ),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(6),
       ),
+      foregroundDecoration: isSelected
+          ? BoxDecoration(
+              border: Border.all(color: colorScheme.primary),
+              borderRadius: BorderRadius.circular(6),
+            )
+          : null,
       child: OverflowBox(
         alignment: Alignment.topLeft,
         maxHeight: double.infinity,
@@ -295,17 +316,6 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
     );
   }
 
-  void _toggleCompleted() {
-    if (item.task.children.isNotEmpty) {
-      context.router.push(TaskDoneRoute(task: item.task));
-      return;
-    }
-
-    setState(() => _isCompleted = !_isCompleted);
-    context.read<TaskListBloc>().add(TaskListCompleted(task: item.task));
-    context.read<TaskActionService>().playCompletedFeedback();
-  }
-
   Jiffy _displayStartAt() {
     final minutes = (_displayTop / TaskTimeBlockMetrics.hourHeight * 60)
         .round();
@@ -321,7 +331,9 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
 
   void _beginResize() {
     _originTop = item.top;
-    _originHeight = item.height;
+    final endMinutes = item.endAt.diff(widget.dayStart, unit: Unit.minute);
+    _originHeight =
+        TaskTimeBlockMetrics.topFromMinutes(endMinutes.round()) - item.top;
     _accumDy = 0;
   }
 
@@ -334,7 +346,7 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
     var newTop = TaskTimeBlockMetrics.snapPixels(originTop + _accumDy);
     newTop = newTop.clamp(
       0.0,
-      bottom - TaskTimeBlockMetrics.minResizeHeight,
+      (bottom - TaskTimeBlockMetrics.minResizeHeight).clamp(0.0, bottom),
     );
     final newHeight = bottom - newTop;
 
@@ -357,7 +369,7 @@ class _TaskTimeBlockItemState extends State<TaskTimeBlockItem> {
     var newHeight = TaskTimeBlockMetrics.snapPixels(originHeight + _accumDy);
     final maxHeight = TaskTimeBlockMetrics.gridHeight - originTop;
     newHeight = newHeight.clamp(
-      TaskTimeBlockMetrics.minResizeHeight,
+      TaskTimeBlockMetrics.minResizeHeight.clamp(0.0, maxHeight),
       maxHeight,
     );
 

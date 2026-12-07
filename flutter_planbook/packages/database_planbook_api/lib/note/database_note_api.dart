@@ -79,6 +79,7 @@ class DatabaseNoteApi {
   }) async {
     await db.transaction(() async {
       await db.into(db.notes).insert(note);
+      await saveAttachmentOrder(note);
       for (final noteTag in noteTags) {
         await db.into(db.noteTags).insert(noteTag);
       }
@@ -108,6 +109,7 @@ class DatabaseNoteApi {
       await (db.update(
         db.notes,
       )..where((n) => n.id.equals(note.id))).write(note.toCompanion(false));
+      await saveAttachmentOrder(note);
 
       await (db.delete(
         db.noteTags,
@@ -131,6 +133,50 @@ class DatabaseNoteApi {
         }),
       );
     });
+  }
+
+  /// 在日记写事务内更新图片顺序。同步来的新格式链接也建立本地附件记录。
+  Future<void> saveAttachmentOrder(Note note, {bool fromSync = false}) async {
+    final account = note.userId;
+    if (account == null) return;
+    final images = note.deletedAt == null ? note.images : const <String>[];
+    final attachments = db.noteAttachments;
+    await (db.update(attachments)..where(
+          (a) =>
+              a.noteId.equals(note.id) &
+              a.position.isNotNull() &
+              a.url.isNotIn(images),
+        ))
+        .write(const NoteAttachmentsCompanion(position: Value(null)));
+    for (final (position, url) in images.indexed) {
+      if (NoteAttachmentReference.fileNameFor(url, account) == null) continue;
+      if (fromSync) {
+        await db
+            .into(attachments)
+            .insert(
+              NoteAttachmentsCompanion.insert(
+                url: url,
+                userId: account,
+                noteId: Value(note.id),
+                position: Value(position),
+                uploaded: const Value(true),
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+      }
+      await (db.update(attachments)..where(
+            (a) =>
+                a.url.equals(url) &
+                a.userId.equals(account) &
+                (a.noteId.isNull() | a.noteId.equals(note.id)),
+          ))
+          .write(
+            NoteAttachmentsCompanion(
+              noteId: Value(note.id),
+              position: Value(position),
+            ),
+          );
+    }
   }
 
   /// 周期笔记的读改写共用短事务，避免并发创建和使用过期页面快照。
@@ -652,6 +698,12 @@ class DatabaseNoteApi {
             (nt) => nt.noteId.equals(noteId) & nt.deletedAt.isNull(),
           ))
           .write(NoteTagsCompanion(deletedAt: Value(now)));
+      await (db.update(db.noteAttachments)..where(
+            (a) => a.noteId.equals(noteId) & a.position.isNotNull(),
+          ))
+          .write(const NoteAttachmentsCompanion(position: Value(null)));
+      // 删除会覆盖相同笔记此前的关联更新，避免重试恢复已删标签。
+      await _outboxApi.discardNoteTagChanges(noteId);
       await _outboxApi.enqueue(
         tableName: 'notes',
         recordId: noteId,

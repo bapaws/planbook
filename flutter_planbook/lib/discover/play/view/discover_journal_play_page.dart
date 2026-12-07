@@ -42,40 +42,49 @@ class _DiscoverJournalPlayPage extends StatelessWidget {
               title: Text(context.l10n.autoPlay),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                const SizedBox(width: 16),
-                for (final unit in [Unit.week, Unit.month, Unit.year]) ...[
-                  CupertinoButton.tinted(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    minimumSize: Size.zero,
-                    child: Text(
-                      switch (unit) {
-                        Unit.week => context.l10n.thisWeek,
-                        Unit.month => context.l10n.thisMonth,
-                        Unit.year => context.l10n.thisYear,
-                        _ => throw UnimplementedError(),
-                      },
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final unit in [Unit.week, Unit.month, Unit.year])
+                      CupertinoButton.tinted(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        minimumSize: Size.zero,
+                        child: Text(
+                          switch (unit) {
+                            Unit.week => context.l10n.thisWeek,
+                            Unit.month => context.l10n.thisMonth,
+                            Unit.year => context.l10n.thisYear,
+                            _ => throw UnimplementedError(),
+                          },
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                        onPressed: () {
+                          final now = Jiffy.now();
+                          final from = now.startOf(unit);
+                          context
+                              .read<DiscoverJournalPlayCubit>()
+                              .onFromChanged(
+                                from,
+                              );
+                          final to = now.endOf(unit);
+                          context.read<DiscoverJournalPlayCubit>().onToChanged(
+                            to,
+                          );
+                        },
                       ),
-                    ),
-                    onPressed: () {
-                      final now = Jiffy.now();
-                      final from = now.startOf(unit);
-                      context.read<DiscoverJournalPlayCubit>().onFromChanged(
-                        from,
-                      );
-                      final to = now.endOf(unit);
-                      context.read<DiscoverJournalPlayCubit>().onToChanged(to);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             BlocSelector<
@@ -87,15 +96,22 @@ class _DiscoverJournalPlayPage extends StatelessWidget {
               builder: (context, from) => Row(
                 children: [
                   const SizedBox(width: 16),
-                  Text(context.l10n.startDate),
-                  const Spacer(),
-                  DiscoverJournalDateView(
-                    date: from,
-                    onDateChanged: (date) {
-                      context.read<DiscoverJournalPlayCubit>().onFromChanged(
-                        date,
-                      );
-                    },
+                  Expanded(child: Text(context.l10n.startDate)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: DiscoverJournalDateView(
+                        date: from,
+                        onDateChanged: (date) {
+                          context
+                              .read<DiscoverJournalPlayCubit>()
+                              .onFromChanged(
+                                date,
+                              );
+                        },
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 16),
                 ],
@@ -111,15 +127,20 @@ class _DiscoverJournalPlayPage extends StatelessWidget {
               builder: (context, to) => Row(
                 children: [
                   const SizedBox(width: 16),
-                  Text(context.l10n.endDate),
-                  const Spacer(),
-                  DiscoverJournalDateView(
-                    date: to,
-                    onDateChanged: (date) {
-                      context.read<DiscoverJournalPlayCubit>().onToChanged(
-                        date,
-                      );
-                    },
+                  Expanded(child: Text(context.l10n.endDate)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: DiscoverJournalDateView(
+                        date: to,
+                        onDateChanged: (date) {
+                          context.read<DiscoverJournalPlayCubit>().onToChanged(
+                            date,
+                          );
+                        },
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 16),
                 ],

@@ -6,11 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:planbook_api/planbook_api.dart';
+import 'package:planbook_repository/assets/assets_repository.dart';
 import 'package:planbook_repository/sync/sync_engine.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:database_planbook_api/sync/outbox_api.dart';
 
 class MockOutboxApi extends Mock implements OutboxApi {}
+
+class MockAssetsRepository extends Mock implements AssetsRepository {}
 
 class MockSupabaseClient extends Mock implements SupabaseClient {}
 
@@ -116,6 +119,60 @@ void main() {
   });
 
   group('triggerSync', () {
+    test('先上传日记附件，随后才提交兼容的图片链接', () async {
+      const url = 'https://supa.res.bapaws.top/image.jpg';
+      final item = SyncOutboxData(
+        id: 1,
+        targetTable: 'notes',
+        recordId: 'note-1',
+        operation: 'insert',
+        payload: jsonEncode({
+          'id': 'note-1',
+          'images': jsonEncode([url]),
+        }),
+        createdAt: 0,
+        retryCount: 0,
+      );
+      final assets = MockAssetsRepository();
+      final uploading = Completer<void>();
+      final uploaded = Completer<void>();
+      final synced = Completer<void>();
+      when(
+        () => mockConnectionChecker.hasConnection,
+      ).thenAnswer((_) async => true);
+      when(() => mockOutboxApi.getPending(noteAccount: 'user-123')).thenAnswer(
+        (_) async => synced.isCompleted ? [] : [item],
+      );
+      when(() => assets.uploadPendingNoteImages('user-123', [url])).thenAnswer((
+        _,
+      ) {
+        uploading.complete();
+        return uploaded.future;
+      });
+      when(
+        () => mockOutboxApi.isCurrentNoteChange(item.id),
+      ).thenAnswer((_) async => true);
+      when(
+        () => mockOutboxApi.markNoteSynced(item),
+      ).thenAnswer((_) async => synced.complete());
+      final attachmentEngine = SyncEngine(
+        outboxApi: mockOutboxApi,
+        supabase: mockSupabase,
+        assetsRepository: assets,
+        connectivity: mockConnectivity,
+        connectionChecker: mockConnectionChecker,
+      );
+      addTearDown(attachmentEngine.dispose);
+
+      attachmentEngine.syncSavedNote();
+      await uploading.future.timeout(const Duration(seconds: 5));
+      verifyNever(() => mockSupabase.from('notes'));
+      uploaded.complete();
+      await synced.future.timeout(const Duration(seconds: 5));
+      verify(() => mockSupabase.from('notes')).called(1);
+      expect(fakeQueryBuilder.invocations.single.memberName, #upsert);
+    });
+
     test('没有 pending 记录时什么都不做', () async {
       when(
         () => mockConnectionChecker.hasConnection,

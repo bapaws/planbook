@@ -112,6 +112,7 @@ class SignWelcomePage extends StatelessWidget {
     final isChineseLocale = locale.languageCode == 'zh';
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 标题
@@ -133,7 +134,7 @@ class SignWelcomePage extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 48),
+        const SizedBox(height: 28),
 
         // 主登录按钮：已安装微信显示微信登录，否则显示验证码/邮箱登录
         BlocSelector<
@@ -174,11 +175,57 @@ class SignWelcomePage extends StatelessWidget {
             );
           },
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 16,
-          children: [
-            if (Platform.isIOS)
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (Platform.isIOS)
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  child: Container(
+                    width: kMinInteractiveDimension,
+                    height: kMinInteractiveDimension,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        kMinInteractiveDimension,
+                      ),
+                      border: Border.all(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: FaIcon(
+                      FontAwesomeIcons.apple,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  onPressed: () => _handleSignInWithApple(context),
+                ),
+              if (isChineseLocale)
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  child: Container(
+                    width: kMinInteractiveDimension,
+                    height: kMinInteractiveDimension,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(
+                        kMinInteractiveDimension,
+                      ),
+                      border: Border.all(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: FaIcon(
+                      FontAwesomeIcons.phone,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  onPressed: () => _handleSignInWithPhone(context),
+                ),
               CupertinoButton(
                 padding: EdgeInsets.zero,
                 child: Container(
@@ -194,13 +241,12 @@ class SignWelcomePage extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: FaIcon(
-                    FontAwesomeIcons.apple,
+                    FontAwesomeIcons.envelope,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-                onPressed: () => _handleSignInWithApple(context),
+                onPressed: () => _handleSignInWithEmail(context),
               ),
-            if (isChineseLocale)
               CupertinoButton(
                 padding: EdgeInsets.zero,
                 child: Container(
@@ -216,54 +262,16 @@ class SignWelcomePage extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: FaIcon(
-                    FontAwesomeIcons.phone,
+                    FontAwesomeIcons.key,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-                onPressed: () => _handleSignInWithPhone(context),
+                onPressed: () => _handleSignInWithPassword(context),
               ),
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              child: Container(
-                width: kMinInteractiveDimension,
-                height: kMinInteractiveDimension,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kMinInteractiveDimension),
-                  border: Border.all(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: FaIcon(
-                  FontAwesomeIcons.envelope,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              onPressed: () => _handleSignInWithEmail(context),
-            ),
-            CupertinoButton(
-              padding: EdgeInsets.zero,
-              child: Container(
-                width: kMinInteractiveDimension,
-                height: kMinInteractiveDimension,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(kMinInteractiveDimension),
-                  border: Border.all(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: FaIcon(
-                  FontAwesomeIcons.key,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              onPressed: () => _handleSignInWithPassword(context),
-            ),
-          ],
+            ],
+          ),
         ),
-
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         // 密码登录按钮
         // SignButton(
         //   text: l10n.usePasswordLogin,

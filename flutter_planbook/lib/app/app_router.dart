@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_planbook/app/app_router.gr.dart';
+import 'package:flutter_planbook/core/view/app_bottom_sheet_media.dart';
 import 'package:flutter_planbook/discover/bookshelf/view/notebook_flight.dart';
 import 'package:planbook_api/planbook_api.dart';
 
@@ -79,7 +80,7 @@ class AppRouter extends RootStackRouter {
       customRouteBuilder: <T>(context, child, page) {
         return ModalBottomSheetRoute<T>(
           settings: page,
-          builder: (context) => child,
+          builder: (context) => AppBottomSheetMedia(child: child),
           isScrollControlled: true,
           clipBehavior: Clip.hardEdge,
           backgroundColor: Colors.transparent,

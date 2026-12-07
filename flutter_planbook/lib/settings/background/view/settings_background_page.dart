@@ -7,7 +7,6 @@ import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/settings/background/cubit/settings_background_cubit.dart';
 import 'package:flutter_planbook/settings/home/view/settings_row.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class SettingsBackgroundPage extends StatelessWidget {
@@ -32,10 +31,10 @@ class _SettingsBackgroundPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(context.l10n.background),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocBuilder<SettingsBackgroundCubit, SettingsBackgroundState>(
         builder: (context, state) {

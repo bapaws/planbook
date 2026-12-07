@@ -62,6 +62,9 @@ void main() {
         payload: any(named: 'payload'),
       ),
     ).thenAnswer((_) async {});
+    when(
+      () => mockOutboxApi.discardNoteTagChanges(any()),
+    ).thenAnswer((_) async {});
 
     when(
       () => mockTagApi.getTagEntityById(any()),
@@ -144,6 +147,7 @@ void main() {
       final note = await repository.create(title: 'To Delete');
 
       await repository.deleteNoteById(note.id);
+      verify(() => mockOutboxApi.discardNoteTagChanges(note.id)).called(1);
 
       final fetched = await repository.getNoteEntityById(note.id);
       expect(fetched, isNull);

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/planbook_api.dart';
@@ -73,11 +74,15 @@ void main() {
     bool full = true,
     Set<String> scopes = const {},
     void Function()? validate,
+    Future<Set<String>> Function(Map<String, String>)? keepPending,
+    bool refreshFuture = false,
   }) => engine().reconcile(
     plans,
     full: full,
     scopes: scopes,
     validate: validate ?? () {},
+    keepPending: keepPending,
+    refreshFuture: refreshFuture,
   );
 
   setUp(() {
@@ -110,6 +115,14 @@ void main() {
     await reconcile([plan('a'), plan('b')]);
     expect(pending, initial);
     expect(scheduled, isEmpty);
+    expect(canceled, isEmpty);
+  });
+
+  test('Android 冷启动可用原 ID 重新登记插件缓存中的未来预约', () async {
+    await reconcile([plan('a')]);
+    final id = scheduled.single;
+    await reconcile([plan('a')], refreshFuture: true);
+    expect(scheduled, [id, id]);
     expect(canceled, isEmpty);
   });
 
@@ -334,7 +347,7 @@ void main() {
       tasks: [task.toJson()],
       now: start.subtract(hours: 1).dateTime.millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
-      isAndroid: false,
+      androidScheduleMode: null,
     ));
     final second = buildAlarmPlans((
       tasks: [task.toJson()],
@@ -344,7 +357,7 @@ void main() {
           .dateTime
           .millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
-      isAndroid: false,
+      androidScheduleMode: null,
     ));
     expect(first, hasLength(50));
     expect(second, hasLength(50));
@@ -369,7 +382,7 @@ void main() {
       tasks: [task.toJson()],
       now: start.dateTime.millisecondsSinceEpoch,
       zone: 'Asia/Shanghai',
-      isAndroid: false,
+      androidScheduleMode: null,
     ));
     expect(plans, hasLength(2));
     expect(plans.first.at, start.add(hours: 9).dateTime.millisecondsSinceEpoch);
@@ -395,7 +408,7 @@ void main() {
       tasks: tasks,
       now: now,
       zone: 'Asia/Shanghai',
-      isAndroid: false,
+      androidScheduleMode: null,
     ));
     await reconcile(before);
     final id = scheduled.single;
@@ -403,7 +416,7 @@ void main() {
       tasks: tasks,
       now: now,
       zone: 'Asia/Shanghai',
-      isAndroid: true,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     ));
     expect(after.single.key, before.single.key);
     expect(after.single.at, before.single.at);
@@ -417,5 +430,65 @@ void main() {
     expect(scheduled, [id, id]);
     expect(canceled, isEmpty);
     expect(pending, {id: after.single.payload});
+
+    final systemAlarm = buildAlarmPlans((
+      tasks: tasks,
+      now: now,
+      zone: 'Asia/Shanghai',
+      androidScheduleMode: AndroidScheduleMode.alarmClock,
+    ));
+    await reconcile(systemAlarm);
+    expect(scheduled, [id, id, id]);
+    expect(pending, {id: systemAlarm.single.payload});
+    expect(
+      jsonDecode(pending[id]!),
+      containsPair('androidScheduleMode', 'alarmClock'),
+    );
+  });
+
+  test('校正保留前一天仍待投递的有效提醒，重复任务改期后撤销', () async {
+    final start = Jiffy.parse('2026-10-18T09:00:00');
+    final task = Task(
+      id: 't',
+      title: '任务',
+      layer: 0,
+      childCount: 0,
+      order: 0,
+      isAllDay: false,
+      alarms: [EventAlarm.relative(0)],
+      startAt: start,
+      recurrenceRule: const RecurrenceRule(
+        frequency: RecurrenceFrequency.daily,
+      ),
+      createdAt: start,
+    );
+    final plans = buildAlarmPlans((
+      tasks: [task.toJson()],
+      now: start.subtract(hours: 1).dateTime.millisecondsSinceEpoch,
+      zone: 'Asia/Shanghai',
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    ));
+    await reconcile([plans.first]);
+    final id = scheduled.single;
+    final payload = pending[id];
+
+    Future<Set<String>> keep(
+      Task current,
+      Map<String, String> candidates,
+    ) async => validPendingAlarmKeys((
+      tasks: [current.toJson()],
+      pending: candidates,
+      now: start.add(days: 1).dateTime.millisecondsSinceEpoch,
+    ));
+
+    await reconcile([], keepPending: (candidates) => keep(task, candidates));
+    expect(pending, {id: payload});
+    expect(scheduled, [id]);
+    expect(canceled, isEmpty);
+
+    final moved = task.copyWith(alarms: [EventAlarm.relative(15)]);
+    await reconcile([], keepPending: (candidates) => keep(moved, candidates));
+    expect(canceled, [id]);
+    expect(pending, isEmpty);
   });
 }

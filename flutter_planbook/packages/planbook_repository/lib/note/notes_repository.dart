@@ -155,6 +155,9 @@ class NotesRepository {
           rows: [note],
           protectedIds: fence.blocked,
         );
+        if (accepted.contains(note.id)) {
+          await _dbNoteApi.saveAttachmentOrder(note, fromSync: true);
+        }
         if (list is RemoteSyncRows) list.batches['notes']!.accept(accepted);
 
         final tags = <Tag>[];

@@ -9,6 +9,7 @@ import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_to_day.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
 import 'package:flutter_planbook/task/month/view/task_month_list_tile.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/today/bloc/task_today_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_repository/planbook_repository.dart';
@@ -89,6 +90,11 @@ class TaskMonthCell extends StatelessWidget {
                     BlocSelector<TaskListBloc, TaskListState, List<TaskEntity>>(
                       selector: (state) => state.tasks,
                       builder: (context, tasks) {
+                        if (tasks.isEmpty) {
+                          return TaskQuickAddArea(
+                            onTap: () => openTaskQuickAdd(context, dueAt: day),
+                          );
+                        }
                         final useTagColors = context.select(
                           (RootTaskBloc bloc) => bloc.state.useTagColors,
                         );

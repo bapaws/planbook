@@ -24,7 +24,6 @@ import 'package:flutter_planbook/task/list/view/task_delete_dialog.dart';
 import 'package:flutter_planbook/task/list/view/task_list_tile.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 import 'package:sliver_tools/sliver_tools.dart';
@@ -169,9 +168,10 @@ class _TaskDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AppScaffold(
-      appBar: AppBar(
+      sideActions: const [TaskDetailNoteButton()],
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
         actions: [
           PullDownButton(
             itemBuilder: (context) => [
@@ -226,8 +226,9 @@ class _TaskDetailPage extends StatelessWidget {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
                   SliverToBoxAdapter(
-                    child: TextField(
-                      controller: TextEditingController(text: task.title),
+                    child: TextFormField(
+                      key: ValueKey((task.id, task.title)),
+                      initialValue: task.title,
                       style: theme.textTheme.headlineSmall,
                       decoration: InputDecoration(
                         border: InputBorder.none,
@@ -238,7 +239,7 @@ class _TaskDetailPage extends StatelessWidget {
                         ),
                       ),
                       textInputAction: TextInputAction.done,
-                      onSubmitted: (value) {
+                      onFieldSubmitted: (value) {
                         context.read<TaskDetailBloc>().add(
                           TaskDetailTitleChanged(title: value),
                         );
@@ -468,7 +469,7 @@ class _TaskDetailPage extends StatelessWidget {
                       height:
                           16 +
                           kRootBottomBarHeight +
-                          MediaQuery.of(context).padding.bottom,
+                          MediaQuery.paddingOf(context).bottom,
                     ),
                   ),
                 ],

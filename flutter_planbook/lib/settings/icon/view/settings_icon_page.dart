@@ -7,7 +7,6 @@ import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/settings/icon/cubit/settings_icon_cubit.dart';
 import 'package:flutter_planbook/settings/icon/model/app_icons.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class SettingsIconPage extends StatelessWidget {
@@ -31,7 +30,7 @@ class _SettingsIconPage extends StatelessWidget {
     final theme = Theme.of(context);
     MediaQuery.sizeOf(context);
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(
           '👑 ${l10n.appIcon}',
@@ -39,7 +38,7 @@ class _SettingsIconPage extends StatelessWidget {
             color: theme.colorScheme.onSurface,
           ),
         ),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocBuilder<SettingsIconCubit, SettingsIconState>(
         builder: (context, state) {

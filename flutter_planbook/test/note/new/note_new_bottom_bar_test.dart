@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/purchases/bloc/app_purchases_bloc.dart';
+import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/note/new/cubit/note_new_cubit.dart';
 import 'package:flutter_planbook/note/new/view/note_new_bottom_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,8 @@ void main() {
           BlocProvider<AppPurchasesBloc>.value(value: purchases),
         ],
         child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: NoteNewBottomBar()),
         ),
       ),

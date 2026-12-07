@@ -6,7 +6,6 @@ import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/settings/about/cubit/about_cubit.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 @RoutePage()
@@ -30,9 +29,9 @@ class _AboutPage extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         title: Text(l10n.about),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: SafeArea(
         child: BlocBuilder<AboutCubit, AboutState>(

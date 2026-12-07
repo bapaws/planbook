@@ -18,14 +18,17 @@ class TaskListHeader extends StatelessWidget {
       children: [
         AppTagIcon.fromTagEntity(tag, size: 24),
         const SizedBox(width: 8),
-        Text(
-          tag.name,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: colorScheme?.primary,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Text(
+            tag.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme?.primary,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
-        const Spacer(),
         if (trailing != null) trailing!,
       ],
     );

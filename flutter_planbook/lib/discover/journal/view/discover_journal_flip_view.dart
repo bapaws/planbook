@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_planbook/discover/daily/view/journal_daily_page.dart';
 import 'package:flutter_planbook/root/home/view/root_home_bottom_bar.dart';
@@ -89,21 +90,27 @@ class _DiscoverJournalFlipViewState extends State<DiscoverJournalFlipView> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: _buildBook);
+  }
+
+  Widget _buildBook(BuildContext context, BoxConstraints constraints) {
     final query = MediaQuery.of(context);
-    final screenSize = MediaQuery.of(context).size;
+    final screenSize = query.size;
     final isLandscape = screenSize.width > screenSize.height;
     final pageWidth = screenSize.width - query.padding.horizontal - 32;
-    final pageHeight = min(
+    final preferredHeight = min(
       screenSize.height -
           query.padding.vertical -
           kToolbarHeight -
-          kRootBottomBarHeight -
+          duoBottomBarReserve(context, kRootBottomBarHeight) -
           16,
       pageWidth /
               kDiscoverJournalDailyPageWidth *
               kDiscoverJournalDailyPageHeight -
           32,
     );
+
+    final pageHeight = constraints.constrainHeight(max(0, preferredHeight));
 
     final isEnlarged = _isLeftEnlarged || _isRightEnlarged;
 

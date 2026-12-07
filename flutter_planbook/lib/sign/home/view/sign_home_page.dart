@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
@@ -57,82 +59,134 @@ class _SignHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final query = MediaQuery.of(context);
-    return BlocBuilder<SignHomeCubit, SignHomeState>(
-      builder: (context, state) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            FocusScope.of(context).unfocus();
-          },
-          child: AppScaffold(
-            body: Stack(
-              children: [
-                Positioned(
-                  top: (query.size.height - 420 - 320) / 2,
-                  left: 0,
-                  right: 0,
-                  child: const SignHomeSloganView(),
-                ),
-
-                // 底部白色卡片
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: AnimatedSwitcher(
-                    duration: Durations.medium2,
-                    transitionBuilder: (child, animation) => SizeTransition(
-                      sizeFactor: animation,
-                      child: FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      ),
-                    ),
-                    child: Container(
-                      key: ValueKey(state.status),
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerLowest,
-                        borderRadius: const BorderRadius.only(
-                          topRight: Radius.circular(96),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          24,
-                          36,
-                          24,
-                          query.padding.bottom + 8,
-                        ),
-                        child: switch (state.status) {
-                          SignHomeStatus.welcome => const SignWelcomePage(),
-                          SignHomeStatus.signInWithCode =>
-                            const SignInCodePage(),
-                          SignHomeStatus.signInWithEmail =>
-                            const SignInCodePage(
-                              status: SignHomeStatus.signInWithEmail,
-                            ),
-                          SignHomeStatus.signInWithPassword =>
-                            const SignInPasswordPage(),
-                          SignHomeStatus.signInWithPhone =>
-                            const SignInCodePage(
-                              status: SignHomeStatus.signInWithPhone,
-                            ),
-                          SignHomeStatus.signUp => const SignUpPage(),
-                          SignHomeStatus.forgotPassword =>
-                            const SignPasswordPage(),
-                        },
-                      ),
-                    ),
+    return AppPageScaffold(
+      useHorizontalSafeArea: false,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: BlocSelector<SignHomeCubit, SignHomeState, SignHomeStatus>(
+          selector: (state) => state.status,
+          builder: (context, status) => SignHomeLayout(
+            form: AnimatedSwitcher(
+              duration: Durations.medium2,
+              child: KeyedSubtree(
+                key: ValueKey(status),
+                child: switch (status) {
+                  SignHomeStatus.welcome => const SignWelcomePage(),
+                  SignHomeStatus.signInWithCode => const SignInCodePage(),
+                  SignHomeStatus.signInWithEmail ||
+                  SignHomeStatus.signInWithPhone => SignInCodePage(
+                    status: status,
                   ),
-                ),
-              ],
+                  SignHomeStatus.signInWithPassword =>
+                    const SignInPasswordPage(),
+                  SignHomeStatus.signUp => const SignUpPage(),
+                  SignHomeStatus.forgotPassword => const SignPasswordPage(),
+                },
+              ),
             ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+/// 外屏的面板背景延伸至屏幕边缘，交互内容避开系统状态区。
+class SignHomeLayout extends StatelessWidget {
+  const SignHomeLayout({required this.form, super.key});
+
+  final Widget form;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    final editing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth - safe.horizontal;
+          final wide = availableWidth >= 680;
+          final outer = wide
+              ? EdgeInsets.fromLTRB(
+                  24 + safe.left,
+                  24 + safe.top,
+                  24 + safe.right,
+                  24 + safe.bottom,
+                )
+              : EdgeInsets.only(top: safe.top);
+          final formWidth = wide
+              ? math.min<double>(440, (availableWidth - 48) * 0.56)
+              : constraints.maxWidth;
+          return CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: outer,
+                  child: Flex(
+                    direction: wide ? Axis.horizontal : Axis.vertical,
+                    children: [
+                      Expanded(
+                        child: editing && !wide
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  20 + (wide ? 0 : safe.left),
+                                  16,
+                                  20 + (wide ? 0 : safe.right),
+                                  20,
+                                ),
+                                child: Center(
+                                  child: SignHomeSloganView(
+                                    illustrationSize:
+                                        (constraints.maxHeight * 0.29).clamp(
+                                          100,
+                                          260,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      SizedBox(
+                        width: formWidth,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerLowest,
+                            borderRadius: const BorderRadius.only(
+                              topRight: Radius.circular(96),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              24 + (wide ? 0 : safe.left),
+                              24,
+                              24 + (wide ? 0 : safe.right),
+                              16 + (wide ? 0 : safe.bottom),
+                            ),
+                            child: Align(
+                              heightFactor: 1,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 440,
+                                ),
+                                child: form,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

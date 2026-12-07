@@ -1,14 +1,17 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
+import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_operation.dart';
 import 'package:flutter_planbook/task/list/view/task_drag_target.dart';
 import 'package:flutter_planbook/task/list/view/task_list_delete_dialog_listener.dart';
 import 'package:flutter_planbook/task/time_block/bloc/task_time_block_bloc.dart';
+import 'package:flutter_planbook/task/time_block/model/task_all_day_span.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_layout_item.dart';
 import 'package:flutter_planbook/task/time_block/model/task_time_block_metrics.dart';
+import 'package:flutter_planbook/task/time_block/view/task_all_day_task_strip.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_auto_scroller.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_current_time_line.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_demo_banner.dart';
@@ -16,6 +19,7 @@ import 'package:flutter_planbook/task/time_block/view/task_time_block_drag_indic
 import 'package:flutter_planbook/task/time_block/view/task_time_block_grid.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_item.dart';
 import 'package:flutter_planbook/task/time_block/view/task_time_block_labels.dart';
+import 'package:flutter_planbook/task/time_block/view/task_time_block_selection.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/entity/task_entity.dart';
 
@@ -37,6 +41,7 @@ class TaskTimeBlockView extends StatefulWidget {
 
 class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
   final _scrollController = ScrollController();
+  final _selection = ValueNotifier<TaskTimeBlockSelectionId?>(null);
   late final TaskTimeBlockAutoScroller _autoScroller;
   final GlobalKey _gridKey = GlobalKey();
 
@@ -50,9 +55,16 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
   }
 
   @override
+  void didUpdateWidget(TaskTimeBlockView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isDemo != oldWidget.isDemo) _selection.value = null;
+  }
+
+  @override
   void dispose() {
     _autoScroller.dispose();
     _scrollController.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
@@ -75,8 +87,8 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
   @override
   Widget build(BuildContext context) {
     final bottomBarHeight =
-        kRootBottomBarHeight + MediaQuery.of(context).padding.bottom;
-    final child = SingleChildScrollView(
+        duoBottomBarReserve(context) + MediaQuery.of(context).padding.bottom;
+    final grid = SingleChildScrollView(
       controller: _scrollController,
       child: SizedBox(
         height:
@@ -128,29 +140,43 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
       ),
     );
 
-    if (widget.isDemo) {
-      return Stack(
+    final content = LayoutBuilder(
+      builder: (context, constraints) => Column(
         children: [
-          child,
-          Positioned(
-            bottom: bottomBarHeight,
-            left: 0,
-            right: 8,
-            child: const AppDemoBanner(),
+          _TaskTimeBlockAllDayArea(
+            maxHeight: (constraints.maxHeight / 4).clamp(0.0, 84.0),
+            isDemo: widget.isDemo,
+            onTaskDropped: _onAllDayTaskDropped,
           ),
+          Expanded(child: grid),
         ],
-      );
-    }
+      ),
+    );
 
-    return TaskListDeleteDialogListener(child: child);
+    return TaskTimeBlockSelection(
+      selection: _selection,
+      child: widget.isDemo
+          ? Stack(
+              children: [
+                content,
+                Positioned(
+                  bottom: bottomBarHeight,
+                  left: 0,
+                  right: 8,
+                  child: const AppDemoBanner(),
+                ),
+              ],
+            )
+          : TaskListDeleteDialogListener(child: content),
+    );
   }
 
   void _onDragMove(DragTargetDetails<TaskEntity> details) {
     _updateHover(details.offset);
     _autoScroller.update(
-      target: this,
       feedbackOffset: details.offset,
-      bottomInset: kRootBottomBarHeight + MediaQuery.paddingOf(context).bottom,
+      bottomInset:
+          duoBottomBarReserve(context) + MediaQuery.paddingOf(context).bottom,
       onScroll: _updateHover,
     );
   }
@@ -167,6 +193,26 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
     context.read<TaskTimeBlockBloc>().add(const TaskTimeBlockHoverCleared());
   }
 
+  void _onAllDayTaskDropped(TaskEntity task) {
+    if (widget.isDemo) {
+      context.router.push(const AppPurchasesRoute());
+      return;
+    }
+    _selection.value = null;
+    final day = context.read<TaskTimeBlockBloc>().state.dayStart;
+    // 已覆盖当天的全天任务原位投放时，保留它的跨天范围。
+    if (taskAllDaySpan(task)?.occupies(day) ?? false) return;
+    final span = allDaySpanForDrop(task, day);
+    context.read<TaskListBloc>().add(
+      TaskListTaskTimeBlocked(
+        task: task,
+        startAt: span.startAt,
+        endAt: span.endAt,
+        isAllDay: true,
+      ),
+    );
+  }
+
   void _onTaskDropped(TaskEntity task, Offset offset) {
     _clearHover();
     final minutes = _snapMinutesFromGlobalOffset(offset);
@@ -177,6 +223,7 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
       context.router.push(const AppPurchasesRoute());
       return;
     }
+    _selection.value = null;
 
     final startAt = context.read<TaskTimeBlockBloc>().state.dayStart.add(
       minutes: minutes,
@@ -197,6 +244,84 @@ class _TaskTimeBlockViewState extends State<TaskTimeBlockView> {
     if (renderBox == null) return null;
     final localOffset = renderBox.globalToLocal(globalOffset);
     return TaskTimeBlockMetrics.snapMinutesFromLocalDy(localOffset.dy);
+  }
+}
+
+class _TaskTimeBlockAllDayArea extends StatelessWidget {
+  const _TaskTimeBlockAllDayArea({
+    required this.maxHeight,
+    required this.isDemo,
+    required this.onTaskDropped,
+  });
+
+  final double maxHeight;
+  final bool isDemo;
+  final ValueChanged<TaskEntity> onTaskDropped;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = context.read<TaskTimeBlockBloc>().state.dayStart;
+    if (isDemo) return _buildRow(context, day, const []);
+    return BlocSelector<TaskListBloc, TaskListState, List<TaskEntity>>(
+      selector: (state) => state.tasks,
+      builder: (context, tasks) => _buildRow(context, day, tasks),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, Jiffy day, List<TaskEntity> tasks) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        TaskDragTarget(
+          // 等任务流确认写入后，再从侧栏更新任务。
+          operation: null,
+          onWillAcceptWithDetails: (details) => details.data.parentId == null,
+          onAccept: onTaskDropped,
+          builder: (context, child, candidateData) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: candidateData.isEmpty
+                  ? null
+                  : theme.colorScheme.primary.withValues(alpha: 0.14),
+            ),
+            child: child,
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: TaskTimeBlockMetrics.timeLabelWidth,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      context.l10n.allDay,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => TaskAllDayTaskStrip(
+                    days: [day],
+                    dayWidth: constraints.maxWidth,
+                    maxHeight: maxHeight,
+                    tasks: tasks,
+                    wrapChips: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 1),
+      ],
+    );
   }
 }
 
@@ -237,9 +362,14 @@ class _TaskTimeBlockGridArea extends StatelessWidget {
           },
           child: Stack(
             children: [
-              const TaskTimeBlockGrid(),
+              TaskTimeBlockAddArea(
+                dayStart: data.dayStart,
+                isDemo: isDemo,
+                child: const TaskTimeBlockGrid(),
+              ),
               for (final item in data.items)
                 TaskTimeBlockItem(
+                  key: ValueKey((item.task.id, item.task.occurrenceAt)),
                   item: item,
                   dayStart: data.dayStart,
                   parentWidth: gridWidth,

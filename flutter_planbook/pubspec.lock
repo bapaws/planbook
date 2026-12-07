@@ -58,6 +58,15 @@ packages:
       url: "https://github.com/bapaws/app_hub.git"
     source: git
     version: "2.0.0"
+  app_hub_duo:
+    dependency: "direct main"
+    description:
+      path: "client/flutter/app_hub_duo"
+      ref: "app_hub_duo-v1.0.4"
+      resolved-ref: b8fd2cfea1ea4c48c58a2969836b76b04334351a
+      url: "https://github.com/bapaws/app_hub.git"
+    source: git
+    version: "1.0.4"
   app_links:
     dependency: "direct main"
     description:

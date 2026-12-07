@@ -839,11 +839,13 @@ class TasksRepository {
   ///
   /// [entity] 要延迟的任务实体
   /// [delayTo] 延迟到的目标时间
+  /// [schedule] 分离重复任务实例时要保存的最终时间段
   ///
   /// 返回延迟后的任务实体；如果是重复任务生成的新分离实例，返回新实例。
   Future<TaskEntity?> delayTask({
     required TaskEntity entity,
     required Jiffy delayTo,
+    ({Jiffy startAt, Jiffy endAt, bool isAllDay})? schedule,
   }) async {
     if (entity.dueAt == null &&
         entity.startAt == null &&
@@ -856,8 +858,15 @@ class TasksRepository {
       delayTo: delayTo,
       userId: userId,
     );
+    final task = schedule == null
+        ? result.task
+        : result.task.copyWith(
+            startAt: Value(schedule.startAt),
+            endAt: Value(schedule.endAt),
+            isAllDay: schedule.isAllDay,
+          );
     final taskTags = _dbTaskApi.generateTaskTags(
-      task: result.task,
+      task: task,
       tags: entity.tags,
       userId: userId,
     );
@@ -866,7 +875,7 @@ class TasksRepository {
       // 重复任务创建了新的分离实例
       await _db.transaction(() async {
         await _dbTaskApi.create(
-          task: result.task,
+          task: task,
           taskTags: taskTags,
           children: result.children,
         );
@@ -890,7 +899,7 @@ class TasksRepository {
           final newActivity = TaskActivity(
             id: const Uuid().v4(),
             userId: userId,
-            taskId: result.task.id,
+            taskId: task.id,
             completedAt: originalActivity.completedAt,
             activityType: originalActivity.activityType ?? 'completed',
             startAt: originalActivity.startAt,
@@ -911,13 +920,13 @@ class TasksRepository {
     } else {
       // 非重复任务更新了时间
       await _dbTaskUpdateApi.update(
-        task: result.task,
+        task: task,
         taskTags: taskTags,
         children: result.children,
       );
     }
     unawaited(AppHomeWidget.refreshQuadrantWidgets());
-    return _dbTaskApi.getTaskEntityById(result.task.id);
+    return _dbTaskApi.getTaskEntityById(task.id);
   }
 
   Future<void> createDefaultTasks({required String languageCode}) async {

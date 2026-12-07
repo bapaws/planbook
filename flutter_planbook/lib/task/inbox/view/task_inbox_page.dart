@@ -1,16 +1,17 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/core/view/app_empty_task_view.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/root/home/bloc/root_home_bloc.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/root/task/bloc/root_task_bloc.dart';
 import 'package:flutter_planbook/task/inbox/bloc/task_inbox_bloc.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_list_bloc_provider.dart';
 import 'package:flutter_planbook/task/list/view/task_list_header.dart';
 import 'package:flutter_planbook/task/list/view/task_list_view.dart';
+import 'package:flutter_planbook/task/new/view/task_quick_add.dart';
 import 'package:flutter_planbook/task/priority/view/task_priority_page.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
@@ -50,25 +51,29 @@ class _TaskInboxPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocSelector<TaskInboxBloc, TaskInboxState, bool>(
       selector: (state) => state.count == 0,
-      builder: (context, isEmpty) => AnimatedSwitcher(
-        duration: Durations.medium1,
-        child: isEmpty
-            ? AppEmptyTaskView(
-                title: context.l10n.taskEmptyInbox,
-              )
-            : BlocBuilder<RootTaskBloc, RootTaskState>(
-                buildWhen: (previous, current) =>
-                    previous.dayViewType != current.dayViewType ||
-                    previous.priorityStyle != current.priorityStyle,
-                builder: (context, state) => switch (state.dayViewType) {
-                  RootTaskViewType.list ||
-                  RootTaskViewType.timeBlock => const _TaskInboxListPage(),
-                  RootTaskViewType.priority => TaskPriorityPage(
-                    style: state.priorityStyle,
-                    mode: TaskListMode.inbox,
-                  ),
-                },
-              ),
+      builder: (context, isEmpty) => BlocBuilder<RootTaskBloc, RootTaskState>(
+        buildWhen: (previous, current) =>
+            previous.dayViewType != current.dayViewType ||
+            previous.priorityStyle != current.priorityStyle ||
+            previous.hasTagFilter != current.hasTagFilter,
+        builder: (context, state) => AnimatedSwitcher(
+          duration: Durations.medium1,
+          child: switch (state.dayViewType) {
+            RootTaskViewType.priority => TaskPriorityPage(
+              style: state.priorityStyle,
+              mode: TaskListMode.inbox,
+            ),
+            RootTaskViewType.list || RootTaskViewType.timeBlock =>
+              isEmpty && !state.hasTagFilter
+                  ? TaskQuickAddArea(
+                      onTap: () => openTaskQuickAdd(context),
+                      child: AppEmptyTaskView(
+                        title: context.l10n.taskEmptyInbox,
+                      ),
+                    )
+                  : const _TaskInboxListPage(),
+          },
+        ),
       ),
     );
   }
@@ -83,21 +88,27 @@ class _TaskInboxListPage extends StatelessWidget {
       selector: (state) => state.selectedTagIds,
       builder: (context, selectedTagIds) {
         return BlocSelector<RootHomeBloc, RootHomeState, List<TagEntity>>(
-          selector: (state) => state.topLevelTags,
+          selector: (state) => state.tags,
           builder: (context, tags) {
-            final filteredTags = selectedTagIds.isEmpty
-                ? tags
-                : tags.where((t) => selectedTagIds.contains(t.id)).toList();
+            final filteredTags = tags.where(
+              (tag) => selectedTagIds.isEmpty
+                  ? tag.parentId == null
+                  : selectedTagIds.contains(tag.id),
+            );
             return CustomScrollView(
               slivers: [
                 if (selectedTagIds.isEmpty) _buildTaskList(context),
                 for (final tag in filteredTags)
-                  _buildTaskList(context, tag: tag),
+                  _buildTaskList(
+                    context,
+                    tag: tag,
+                    showEmptyHeader: selectedTagIds.isNotEmpty,
+                  ),
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height:
                         16 +
-                        kRootBottomBarHeight +
+                        duoBottomBarReserve(context) +
                         MediaQuery.of(context).padding.bottom,
                   ),
                 ),
@@ -109,7 +120,11 @@ class _TaskInboxListPage extends StatelessWidget {
     );
   }
 
-  Widget _buildTaskList(BuildContext context, {TagEntity? tag}) {
+  Widget _buildTaskList(
+    BuildContext context, {
+    TagEntity? tag,
+    bool showEmptyHeader = false,
+  }) {
     return TaskListBlocProvider(
       key: tag != null ? ValueKey(tag.id) : const ValueKey('no-tag'),
       mode: TaskListMode.inbox,
@@ -117,7 +132,15 @@ class _TaskInboxListPage extends StatelessWidget {
       child: BlocBuilder<TaskListBloc, TaskListState>(
         builder: (context, state) => TaskListView(
           tasks: state.tasks,
-          header: tag != null ? TaskListHeader(tag: tag) : null,
+          showEmptyHeader: showEmptyHeader,
+          header: tag == null
+              ? null
+              : TaskListHeader(
+                  tag: tag,
+                  trailing: TaskQuickAddButton(
+                    onPressed: () => openTaskQuickAdd(context, tags: [tag]),
+                  ),
+                ),
         ),
       ),
     );

@@ -16,6 +16,7 @@ import 'package:flutter_planbook/core/purchases/app_purchases.dart';
 import 'package:flutter_planbook/discover/cover/repository/discover_cover_repository.dart';
 import 'package:flutter_planbook/discover/diary/bloc/diary_notebook_bloc.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
+import 'package:flutter_planbook/note/new/cubit/note_draft_storage.dart';
 import 'package:flutter_planbook/task/service/task_action_service.dart';
 import 'package:flutter_planbook/widget/widget_action_setup.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -224,11 +225,23 @@ Future<Widget> _initApp() async {
   /// 清除一些缓存数据，重新获取数据
   await _migrationDatabasePath(sp);
 
+  final noteDraftStorage = kIsWeb
+      ? null
+      : await NoteDraftStorage.open(
+          supportDirectory: await getApplicationSupportDirectory(),
+          legacyStorage: HydratedBloc.storage,
+          currentAccount: AppSupabase.client?.auth.currentUser?.id,
+        );
   final db = AppDatabase();
   final outboxApi = OutboxApi(db: db);
+  final assetsRepository = AssetsRepository(
+    supabase: AppSupabase.client,
+    db: db,
+  );
   final syncEngine = SyncEngine(
     outboxApi: outboxApi,
     supabase: AppSupabase.client,
+    assetsRepository: assetsRepository,
   );
   final tagApi = DatabaseTagApi(db: db, outboxApi: outboxApi);
   final tagsRepository = TagsRepository(
@@ -250,15 +263,11 @@ Future<Widget> _initApp() async {
     tagApi: tagApi,
     outboxApi: outboxApi,
   );
-  final assetsRepository = AssetsRepository(
-    supabase: AppSupabase.client,
-    db: db,
-  );
-
   alarmNotificationService.configure(
     loadTasks: tasksRepository.getTasksForAlarms,
     loadTask: tasksRepository.getTaskForAlarm,
     account: () => tasksRepository.userId,
+    useSystemAlarm: AppChannel.isAndroidChina,
   );
 
   await UsersRepository.initialize(
@@ -296,6 +305,8 @@ Future<Widget> _initApp() async {
       RepositoryProvider.value(value: tagsRepository),
       RepositoryProvider.value(value: tasksRepository),
       RepositoryProvider.value(value: notesRepository),
+      if (noteDraftStorage != null)
+        RepositoryProvider.value(value: noteDraftStorage),
       RepositoryProvider.value(value: assetsRepository),
       RepositoryProvider.value(value: taskActionService),
       RepositoryProvider.value(value: UsersRepository.instance),

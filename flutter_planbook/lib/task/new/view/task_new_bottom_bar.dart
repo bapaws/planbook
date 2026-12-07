@@ -22,6 +22,7 @@ class TaskNewBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return BlocSelector<TaskNewCubit, TaskNewState, bool>(
       selector: (state) => state.isInbox,
       builder: (context, isInbox) {
@@ -46,6 +47,7 @@ class TaskNewBottomBar extends StatelessWidget {
                   },
                   child: FaIcon(
                     FontAwesomeIcons.solidFlag,
+                    semanticLabel: l10n.priority,
                     color: colorScheme.primary,
                   ),
                 );
@@ -72,6 +74,7 @@ class TaskNewBottomBar extends StatelessWidget {
                   },
                   child: FaIcon(
                     FontAwesomeIcons.tags,
+                    semanticLabel: l10n.tags,
                     color: colorScheme?.primary ?? Colors.grey.shade400,
                   ),
                 );
@@ -104,6 +107,7 @@ class TaskNewBottomBar extends StatelessWidget {
                       quarterTurns: 1,
                       child: FaIcon(
                         FontAwesomeIcons.shareNodes,
+                        semanticLabel: l10n.subtasks,
                         color: children.isNotEmpty
                             ? colorScheme.tertiary
                             : Colors.grey.shade400,
@@ -122,6 +126,7 @@ class TaskNewBottomBar extends StatelessWidget {
                     minimumSize: const Size.square(kMinInteractiveDimension),
                     child: FaIcon(
                       FontAwesomeIcons.solidClock,
+                      semanticLabel: l10n.time,
                       color: endAt != null
                           ? colorScheme.tertiary
                           : Colors.grey.shade400,
@@ -152,6 +157,7 @@ class TaskNewBottomBar extends StatelessWidget {
                     minimumSize: const Size.square(kMinInteractiveDimension),
                     child: FaIcon(
                       FontAwesomeIcons.arrowsRotate,
+                      semanticLabel: l10n.repeat,
                       color: recurrenceRule != null
                           ? colorScheme.tertiary
                           : Colors.grey.shade400,
@@ -188,6 +194,7 @@ class TaskNewBottomBar extends StatelessWidget {
                       minimumSize: const Size.square(kMinInteractiveDimension),
                       child: FaIcon(
                         FontAwesomeIcons.solidBell,
+                        semanticLabel: l10n.taskReminderChannelName,
                         color: alarms.isNotEmpty
                             ? colorScheme.tertiary
                             : Colors.grey.shade400,
@@ -239,8 +246,9 @@ class TaskNewBottomBar extends StatelessWidget {
                           state.status == PageStatus.loading
                       ? null
                       : context.read<TaskNewCubit>().onSave,
-                  child: const FaIcon(
+                  child: FaIcon(
                     FontAwesomeIcons.solidPaperPlane,
+                    semanticLabel: l10n.save,
                   ),
                 ).shakeX(animate: state.status == PageStatus.failure);
               },

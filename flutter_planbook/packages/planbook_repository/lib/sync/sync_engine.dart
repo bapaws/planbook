@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:database_planbook_api/sync/outbox_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:internet_connection_checker/internet_connection_checker.dart';
 import 'package:planbook_api/planbook_api.dart';
+import 'package:planbook_repository/assets/assets_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import 'package:database_planbook_api/sync/outbox_api.dart';
 
 /// 统一同步引擎，负责排空 Outbox。
 ///
@@ -17,27 +17,33 @@ class SyncEngine {
   SyncEngine({
     required OutboxApi outboxApi,
     required SupabaseClient? supabase,
+    AssetsRepository? assetsRepository,
     Connectivity? connectivity,
     InternetConnectionChecker? connectionChecker,
   }) : _outboxApi = outboxApi,
        _supabase = supabase,
+       _assetsRepository = assetsRepository,
        _connectivity = connectivity ?? Connectivity(),
        _connectionChecker =
            connectionChecker ?? InternetConnectionChecker.instance;
 
   final OutboxApi _outboxApi;
   final SupabaseClient? _supabase;
+  final AssetsRepository? _assetsRepository;
   final Connectivity _connectivity;
   final InternetConnectionChecker _connectionChecker;
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   Timer? _periodicTimer;
   bool _isProcessing = false;
+  bool _syncRequested = false;
+  bool _disposed = false;
 
   String? get _userId => _supabase?.auth.currentUser?.id;
 
   /// 启动监听：网络变化 + 定时兜底
   void start() {
+    _disposed = false;
     _connectivitySub = _connectivity.onConnectivityChanged.listen((results) {
       final hasConnection = results.any(
         (r) => r == ConnectivityResult.wifi || r == ConnectivityResult.mobile,
@@ -55,28 +61,62 @@ class SyncEngine {
   /// 外部手动触发（如用户下拉刷新、登录成功、前后台切换）
   void triggerSync() => _triggerSync();
 
+  /// 保存后若已有一轮同步，完成当前批次后再读一次队列。
+  void syncSavedNote() {
+    if (_isProcessing) {
+      _syncRequested = true;
+    } else {
+      _triggerSync();
+    }
+  }
+
   void _triggerSync() {
-    if (_isProcessing) return;
-    if (_userId == null) return;
-    unawaited(_processOutbox());
+    if (_disposed || _isProcessing) return;
+    final account = _userId;
+    if (account == null) return;
+    unawaited(_processOutbox(account));
   }
 
   /// 核心：批量处理 Outbox
-  Future<void> _processOutbox() async {
+  Future<void> _processOutbox(String account) async {
     _isProcessing = true;
     try {
       final hasInternet = await _connectionChecker.hasConnection;
-      if (!hasInternet) return;
+      if (!hasInternet || _userId != account) return;
 
-      final pending = await _outboxApi.getPending(limit: 50);
+      final assets = _assetsRepository;
+      final pending = assets == null
+          ? await _outboxApi.getPending()
+          : await _outboxApi.getPending(noteAccount: account);
       if (pending.isEmpty) return;
 
       for (final item in pending) {
+        if (_userId != account) return;
+        final isNoteChange =
+            assets != null &&
+            (item.targetTable == 'notes' || item.targetTable == 'note_tags');
         try {
+          if (isNoteChange) {
+            if (item.targetTable == 'notes' && item.operation != 'delete') {
+              final payload = jsonDecode(item.payload) as Map<String, dynamic>;
+              final images = const ListConverter<String>().fromJson(
+                payload['images'] as String?,
+              );
+              await assets.uploadPendingNoteImages(account, images);
+            }
+            // 上传期间可能又保存或删除了日记，旧快照交给最新一条提交时一起确认。
+            if (!await _outboxApi.isCurrentNoteChange(item.id)) continue;
+            if (_userId != account) return;
+          }
           await syncSingle(item);
-          await _outboxApi.markSynced(item.id);
+          if (isNoteChange) {
+            await _outboxApi.markNoteSynced(item);
+            if (item.targetTable == 'notes') _syncRequested = true;
+          } else {
+            await _outboxApi.markSynced(item.id);
+          }
         } on PostgrestException catch (e) {
-          final errorMsg = e.message ?? 'Supabase error';
+          final errorMsg = e.message;
           debugPrint(
             'SyncEngine: sync failed for ${item.targetTable}/${item.recordId}: $errorMsg',
           );
@@ -87,11 +127,11 @@ class SyncEngine {
             retryCount: newRetryCount,
           );
           // 4xx 客户端错误标记为死信，不再重试
-          if (e.code != null && e.code!.startsWith('4')) {
+          if (!isNoteChange && e.code != null && e.code!.startsWith('4')) {
             await _outboxApi.markSynced(item.id);
             debugPrint('SyncEngine: dead letter ${item.recordId}');
           }
-        } on Exception catch (e) {
+        } on Object catch (e) {
           debugPrint('SyncEngine: unexpected error: $e');
           await _outboxApi.markFailed(
             outboxId: item.id,
@@ -102,6 +142,10 @@ class SyncEngine {
       }
     } finally {
       _isProcessing = false;
+      if (_syncRequested) {
+        _syncRequested = false;
+        _triggerSync();
+      }
     }
   }
 
@@ -113,7 +157,7 @@ class SyncEngine {
     final payload = jsonDecode(item.payload) as Map<String, dynamic>;
     payload['user_id'] = _userId;
 
-    final table = _supabase!.from(item.targetTable);
+    final table = _supabase.from(item.targetTable);
 
     switch (item.operation) {
       case 'insert':
@@ -138,13 +182,19 @@ class SyncEngine {
             })
             .eq(parentColumn, parentId);
         if (associations != null && associations.isNotEmpty) {
-          await table.insert(associations.cast<Map<String, dynamic>>());
+          final rows = associations.cast<Map<String, dynamic>>();
+          if (item.targetTable == 'note_tags' && _assetsRepository != null) {
+            await table.upsert(rows, onConflict: 'id');
+          } else {
+            await table.insert(rows);
+          }
         }
     }
   }
 
   /// 停止引擎
   void dispose() {
+    _disposed = true;
     _connectivitySub?.cancel();
     _periodicTimer?.cancel();
   }

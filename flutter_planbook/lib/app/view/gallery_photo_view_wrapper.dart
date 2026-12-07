@@ -1,7 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_planbook/core/model/app_image_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import 'package:planbook_repository/assets/assets_repository.dart';
 
 void showGalleryPhotoView(
   BuildContext context,
@@ -98,7 +100,10 @@ class _GalleryPhotoViewWrapperState extends State<GalleryPhotoViewWrapper> {
       heroAttributes: PhotoViewHeroAttributes(
         tag: item,
       ),
-      imageProvider: CachedNetworkImageProvider(item),
+      imageProvider: imageProviderForPath(
+        item,
+        assetsRepository: context.read<AssetsRepository?>(),
+      ),
       initialScale: PhotoViewComputedScale.contained,
       minScale: PhotoViewComputedScale.contained * (0.5 + index / 10),
       maxScale: PhotoViewComputedScale.covered * 4.1,

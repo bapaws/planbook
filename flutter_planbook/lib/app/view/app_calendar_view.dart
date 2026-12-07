@@ -28,15 +28,19 @@ class AppCalendarDateView extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-          onPressed: () {
-            onDateSelected(Jiffy.now());
-          },
-          child: Text(
-            _buildTimelineTitle(context, date),
-            style: theme.appBarTheme.titleTextStyle,
+        Flexible(
+          child: CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            onPressed: () {
+              onDateSelected(Jiffy.now());
+            },
+            child: Text(
+              _buildTimelineTitle(context, date),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.appBarTheme.titleTextStyle,
+            ),
           ),
         ),
         CupertinoButton(

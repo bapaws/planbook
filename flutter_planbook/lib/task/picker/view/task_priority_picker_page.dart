@@ -41,9 +41,19 @@ class TaskPriorityPickerPage extends StatelessWidget {
             forceMaterialTransparency: true,
             leading: const NavigationBarCloseButton(),
           ),
-          for (final priority in TaskPriority.values.reversed) ...[
-            _buildPriorityItem(context, priority),
-          ],
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Column(
+                children: [
+                  for (final priority in TaskPriority.values.reversed)
+                    _buildPriorityItem(context, priority),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -61,13 +71,16 @@ class TaskPriorityPickerPage extends StatelessWidget {
             foregroundColor: colorScheme.primary,
           ),
           const SizedBox(width: 8),
-          Text(
-            configs.nameOf(priority, context.l10n),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: colorScheme.primary,
+          Expanded(
+            child: Text(
+              configs.nameOf(priority, context.l10n),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colorScheme.primary,
+              ),
             ),
           ),
-          const Spacer(),
           if (priority == selectedPriority)
             FaIcon(
               FontAwesomeIcons.check,

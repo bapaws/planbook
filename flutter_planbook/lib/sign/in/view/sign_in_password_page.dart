@@ -75,6 +75,7 @@ class _SignInPasswordPageState extends State<SignInPasswordPage> {
       child: Form(
         key: _formKey,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 标题

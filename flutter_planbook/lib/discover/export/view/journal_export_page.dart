@@ -293,7 +293,7 @@ class _JournalExportScaffold extends StatelessWidget {
     }
 
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         title: Text(l10n.journalExportTitle),
       ),
       body: Column(

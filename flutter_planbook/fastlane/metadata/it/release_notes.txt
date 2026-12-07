@@ -1,8 +1,7 @@
-Novità di questa versione:
-- Nuovo diario da sfogliare
-- Avvio più rapido e miglioramenti delle prestazioni
-- Risolti alcuni problemi noti
-
+Novità:
+• Nuova vista settimanale a blocchi orari
+• Crea rapidamente nuove attività.
 Aggiornamenti recenti:
-- Nuovo widget della vista settimanale
-- Nuovo widget Blocchi orari
+• Nuovo diario da sfogliare
+• Nuovo widget della vista settimanale
+• Nuovo widget Blocchi orari

@@ -24,6 +24,7 @@ class TaskNewCubit extends HydratedCubit<TaskNewState> {
        _taskActionService = taskActionService,
        _initialTags = initialTags,
        _initialIsAllDay = isAllDay,
+       _initialPriority = priority,
        super(
          TaskNewState.fromData(
            task: initialTask,
@@ -38,13 +39,16 @@ class TaskNewCubit extends HydratedCubit<TaskNewState> {
   final TaskActionService _taskActionService;
   final List<TagEntity> _initialTags;
   final bool? _initialIsAllDay;
+  final TaskPriority? _initialPriority;
 
   @override
   TaskNewState? fromJson(Map<String, dynamic> json) {
     return state.copyWith(
       title: json['title'] as String? ?? '',
       priority:
-          TaskPriority.fromValue(json['priority'] as int?) ?? TaskPriority.none,
+          _initialPriority ??
+          TaskPriority.fromValue(json['priority'] as int?) ??
+          TaskPriority.none,
       isAllDay: _initialIsAllDay ?? (json['isAllDay'] as bool? ?? false),
       recurrenceRule: json['recurrenceRule'] != null
           ? () => RecurrenceRule.fromJson(

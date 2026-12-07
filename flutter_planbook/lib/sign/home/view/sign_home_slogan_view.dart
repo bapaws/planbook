@@ -1,44 +1,33 @@
-import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class SignHomeSloganView extends StatelessWidget {
-  const SignHomeSloganView({super.key});
+  const SignHomeSloganView({required this.illustrationSize, super.key});
+
+  final double illustrationSize;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // SizedBox(height: query.padding.top / 2),
-        // primary color:fill="#BCF0B4"
         SvgPicture.asset(
           'assets/images/sign-in-bg.svg',
-          fit: BoxFit.fitHeight,
-          height: 300,
-          width: 300,
+          height: illustrationSize,
+          width: illustrationSize,
+          excludeFromSemantics: true,
         ),
-        DefaultTextStyle(
+        const SizedBox(height: 8),
+        Text(
+          context.l10n.slogen,
           textAlign: TextAlign.center,
           style: GoogleFonts.zcoolKuaiLe(
-            textStyle: theme.textTheme.titleLarge!.copyWith(
+            textStyle: theme.textTheme.titleMedium?.copyWith(
               color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.w500,
             ),
-          ),
-          child: AnimatedTextKit(
-            animatedTexts: [
-              TyperAnimatedText(
-                context.l10n.slogen,
-                speed: const Duration(milliseconds: 100),
-              ),
-            ],
-            repeatForever: true,
-            displayFullTextOnTap: true,
-            stopPauseOnTap: true,
           ),
         ),
       ],

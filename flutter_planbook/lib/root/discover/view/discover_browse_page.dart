@@ -79,7 +79,7 @@ class _DiscoverBrowsePageState extends State<_DiscoverBrowsePage> {
 
   @override
   Widget build(BuildContext context) {
-    final activeIndex = context.tabsRouter.activeIndex;
+    final activeIndex = context.watchTabsRouter.activeIndex;
     final tab = RootDiscoverTab.values[activeIndex];
     final route = ModalRoute.of(context);
     final secondary = route?.secondaryAnimation ?? kAlwaysDismissedAnimation;
@@ -95,89 +95,92 @@ class _DiscoverBrowsePageState extends State<_DiscoverBrowsePage> {
             drawerEdgeDragWidth: 72,
             backgroundColor: Colors.transparent,
             showBackground: false,
-            appBar: PreferredSize(
-              preferredSize: const Size.fromHeight(kToolbarHeight),
-              child: Opacity(
-                opacity: 1 - notebookFlightProgress(secondary.value),
+            appBar: DuoPageBar(
+              transitionBuilder: (context, child) => ExcludeSemantics(
+                excluding: obscured,
                 child: IgnorePointer(
                   ignoring: obscured,
-                  child: AppBar(
-                    forceMaterialTransparency: true,
-                    leading: CupertinoButton(
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                      child: const FaIcon(FontAwesomeIcons.bars),
-                    ),
-                    automaticallyImplyLeading: false,
-                    titleSpacing: 0,
-                    title: AnimatedSwitcher(
-                      duration: Durations.medium1,
-                      child: switch (tab) {
-                        RootDiscoverTab.journal => Text(context.l10n.notebooks),
-                        RootDiscoverTab.focusMindMap =>
-                          BlocBuilder<DiscoverFocusBloc, DiscoverFocusState>(
-                            builder: (context, state) =>
-                                RootNoteGalleryTitleView(
-                                  date: state.date,
-                                  isCalendarExpanded: state.isCalendarExpanded,
-                                  onDateSelected: (date) =>
-                                      context.read<DiscoverFocusBloc>().add(
-                                        DiscoverFocusCalendarDateSelected(
-                                          date: date,
-                                        ),
-                                      ),
-                                  onCalendarToggled: () =>
-                                      context.read<DiscoverFocusBloc>().add(
-                                        const DiscoverFocusCalendarExpanded(),
-                                      ),
-                                ),
-                          ),
-                        RootDiscoverTab.summaryMindMap =>
-                          BlocBuilder<DiscoverSummaryBloc, DiscoverFocusState>(
-                            builder: (context, state) =>
-                                RootNoteGalleryTitleView(
-                                  date: state.date,
-                                  isCalendarExpanded: state.isCalendarExpanded,
-                                  onDateSelected: (date) =>
-                                      context.read<DiscoverSummaryBloc>().add(
-                                        DiscoverFocusCalendarDateSelected(
-                                          date: date,
-                                        ),
-                                      ),
-                                  onCalendarToggled: () =>
-                                      context.read<DiscoverSummaryBloc>().add(
-                                        const DiscoverFocusCalendarExpanded(),
-                                      ),
-                                ),
-                          ),
-                      },
-                    ),
-                    actions: tab == RootDiscoverTab.journal
-                        ? const []
-                        : [
-                            PullDownButton(
-                              itemBuilder: (context) => [
-                                PullDownMenuItem(
-                                  icon: FontAwesomeIcons.calendarMinus.data,
-                                  title: context.l10n.thisWeek,
-                                  onTap: () {
-                                    context.read<DiscoverFocusBloc>().add(
-                                      DiscoverFocusRequested(date: Jiffy.now()),
-                                    );
-                                  },
-                                ),
-                              ],
-                              buttonBuilder: (context, showMenu) =>
-                                  CupertinoButton(
-                                    onPressed: showMenu,
-                                    child: const FaIcon(
-                                      FontAwesomeIcons.ellipsis,
-                                    ),
-                                  ),
-                            ),
-                          ],
+                  child: Opacity(
+                    opacity: 1 - notebookFlightProgress(secondary.value),
+                    child: child,
                   ),
                 ),
               ),
+              forceMaterialTransparency: true,
+              leading: DuoPageIconButton(
+                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                label: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                icon: const FaIcon(FontAwesomeIcons.bars),
+              ),
+              automaticallyImplyLeading: false,
+              titleSpacing: 0,
+              title: AnimatedSwitcher(
+                duration: Durations.medium1,
+                child: switch (tab) {
+                  RootDiscoverTab.journal => Text(context.l10n.notebooks),
+                  RootDiscoverTab.focusMindMap =>
+                    BlocBuilder<DiscoverFocusBloc, DiscoverFocusState>(
+                      builder: (context, state) => RootNoteGalleryTitleView(
+                        date: state.date,
+                        isCalendarExpanded: state.isCalendarExpanded,
+                        onDateSelected: (date) =>
+                            context.read<DiscoverFocusBloc>().add(
+                              DiscoverFocusCalendarDateSelected(
+                                date: date,
+                              ),
+                            ),
+                        onCalendarToggled: () =>
+                            context.read<DiscoverFocusBloc>().add(
+                              const DiscoverFocusCalendarExpanded(),
+                            ),
+                      ),
+                    ),
+                  RootDiscoverTab.summaryMindMap =>
+                    BlocBuilder<DiscoverSummaryBloc, DiscoverFocusState>(
+                      builder: (context, state) => RootNoteGalleryTitleView(
+                        date: state.date,
+                        isCalendarExpanded: state.isCalendarExpanded,
+                        onDateSelected: (date) =>
+                            context.read<DiscoverSummaryBloc>().add(
+                              DiscoverFocusCalendarDateSelected(
+                                date: date,
+                              ),
+                            ),
+                        onCalendarToggled: () =>
+                            context.read<DiscoverSummaryBloc>().add(
+                              const DiscoverFocusCalendarExpanded(),
+                            ),
+                      ),
+                    ),
+                },
+              ),
+              actions: tab == RootDiscoverTab.journal
+                  ? const []
+                  : [
+                      PullDownButton(
+                        itemBuilder: (context) => [
+                          PullDownMenuItem(
+                            icon: FontAwesomeIcons.calendarMinus.data,
+                            title: context.l10n.thisWeek,
+                            onTap: () =>
+                                (tab == RootDiscoverTab.summaryMindMap
+                                        ? context.read<DiscoverSummaryBloc>()
+                                        : context.read<DiscoverFocusBloc>())
+                                    .add(
+                                      DiscoverFocusCalendarDateSelected(
+                                        date: Jiffy.now(),
+                                      ),
+                                    ),
+                          ),
+                        ],
+                        buttonBuilder: (context, showMenu) => CupertinoButton(
+                          onPressed: showMenu,
+                          child: const FaIcon(
+                            FontAwesomeIcons.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
             ),
             body: ExcludeSemantics(
               excluding: obscured,

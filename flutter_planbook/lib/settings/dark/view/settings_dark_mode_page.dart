@@ -22,10 +22,10 @@ class SettingsDarkModePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.darkMode),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocSelector<AppBloc, AppState, DarkMode?>(
         selector: (state) => state.darkMode,

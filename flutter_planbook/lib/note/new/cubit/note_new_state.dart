@@ -26,10 +26,9 @@ final class NoteNewState extends Equatable {
 
   factory NoteNewState.fromJson(Map<String, dynamic> json) {
     return NoteNewState(
-      status: PageStatus.values.byName(json['status'] as String),
       title: json['title'] as String,
       content: json['content'] as String,
-      images: json['images'] as List<String>,
+      images: List<String>.from(json['images'] as List),
       tags: (json['tags'] as List<dynamic>)
           .map((tag) => TagEntity.fromJson(tag as Map<String, dynamic>))
           .toList(),

@@ -1,8 +1,8 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
-import 'package:flutter_planbook/root/home/view/root_home_page.dart';
 import 'package:flutter_planbook/task/list/bloc/task_list_bloc.dart';
 import 'package:flutter_planbook/task/list/view/task_list_bloc_provider.dart';
 import 'package:flutter_planbook/task/list/view/task_list_view.dart';
@@ -27,7 +27,7 @@ class TaskTagPage extends StatelessWidget {
           child: SizedBox(
             height:
                 16 +
-                kRootBottomBarHeight +
+                duoBottomBarReserve(context) +
                 MediaQuery.of(context).padding.bottom,
           ),
         ),

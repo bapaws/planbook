@@ -8,7 +8,6 @@ import 'package:flutter_planbook/mine/password/cubit/mine_password_cubit.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class MinePasswordPage extends StatelessWidget {
@@ -45,10 +44,10 @@ class _UpdatePasswordPage extends StatelessWidget {
     final theme = Theme.of(context);
     final bloc = context.read<MinePasswordCubit>();
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(l10n.changePassword),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
       ),
       body: BlocBuilder<MinePasswordCubit, MinePasswordState>(
         builder: (context, state) {

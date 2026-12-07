@@ -1,3 +1,4 @@
+import 'package:app_hub_duo/app_hub_duo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_planbook/note/list/view/note_list_tile.dart';
 import 'package:flutter_planbook/root/home/view/root_home_bottom_bar.dart';
@@ -24,7 +25,9 @@ class NoteListView extends StatelessWidget {
         16,
         0,
         16,
-        MediaQuery.of(context).padding.bottom + kRootBottomBarHeight + 16,
+        MediaQuery.of(context).padding.bottom +
+            duoBottomBarReserve(context, kRootBottomBarHeight) +
+            16,
       ),
       itemCount: notes.length,
       separatorBuilder: (context, index) => const SizedBox(height: 16),

@@ -214,11 +214,12 @@ class _RootTaskPageState extends State<_RootTaskPage> {
       drawerEdgeDragWidth: 72,
       backgroundColor: Colors.transparent,
       showBackground: false,
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
-        leading: CupertinoButton(
+        leading: DuoPageIconButton(
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-          child: const FaIcon(FontAwesomeIcons.bars),
+          label: MaterialLocalizations.of(context).openAppDrawerTooltip,
+          icon: const FaIcon(FontAwesomeIcons.bars),
         ),
         automaticallyImplyLeading: false,
         titleSpacing: 0,

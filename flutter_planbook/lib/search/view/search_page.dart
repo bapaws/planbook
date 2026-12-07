@@ -8,7 +8,6 @@ import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/search/bloc/search_bloc.dart';
 import 'package:flutter_planbook/search/view/search_view.dart';
 import 'package:planbook_core/data/page_status.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 
 @RoutePage()
 class SearchPage extends StatelessWidget {
@@ -81,9 +80,9 @@ class _SearchPageState extends State<_SearchPage> {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
         titleSpacing: 0,
         title: TextField(
           controller: _controller,

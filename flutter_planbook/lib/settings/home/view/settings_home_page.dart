@@ -24,7 +24,6 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:jiffy/jiffy.dart';
 import 'package:planbook_api/entity/user_entity.dart';
-import 'package:planbook_core/view/navigation_bar_back_button.dart';
 import 'package:planbook_repository/assets/assets_repository.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -53,10 +52,10 @@ class _SettingsHomePage extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     return AppScaffold(
-      appBar: AppBar(
+      appBar: DuoPageBar(
         forceMaterialTransparency: true,
         title: Text(context.l10n.settings),
-        leading: const NavigationBarBackButton(),
+        leading: const DuoPageBackButton(),
         actions: const [
           SettingsHomeUpgradeButton(),
         ],
