@@ -1,6 +1,7 @@
 What's new:
 • New weekly time-block view
-• Quickly add tasks.
+• Improved publishing and display of notes with images
+• Quickly add tasks
 Recent updates:
 • Brand-new page-turning diary book
 • New Week view widget

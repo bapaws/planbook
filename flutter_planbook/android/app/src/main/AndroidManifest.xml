@@ -64,9 +64,11 @@
         <!-- 定时提醒到期后由通知插件投递，设备重启或应用更新后恢复预约。 -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:enabled="${taskReminderReceiversEnabled}"
             android:exported="false" />
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:enabled="${taskReminderReceiversEnabled}"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

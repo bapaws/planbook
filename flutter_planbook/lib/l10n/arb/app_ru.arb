@@ -38,6 +38,8 @@
   "openSettings": "Открыть настройки",
   "taskReminderChannelName": "Напоминания о задачах",
   "taskReminderChannelDescription": "Напоминания перед началом задачи",
+  "enableTaskReminders": "Включить напоминания о задачах",
+  "taskReminderWakeupNotice": "Если вы включите напоминания о задачах, Android может ненадолго запустить Planbook в момент напоминания, после перезагрузки устройства или после обновления приложения. Это нужно, чтобы показать или восстановить настроенные вами напоминания. В разделе «Настройки > Задачи» можно отключить функцию и отменить ожидающие напоминания на этом устройстве.",
   "iKnow": "Понятно",
   "unlockPro": "Откройте все премиум-возможности.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

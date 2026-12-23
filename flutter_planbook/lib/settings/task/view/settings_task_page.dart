@@ -15,8 +15,10 @@ import 'package:flutter_planbook/settings/home/view/settings_section_header.dart
 import 'package:flutter_planbook/settings/task/cubit/settings_task_cubit.dart';
 import 'package:flutter_planbook/settings/task/model/task_priority_style.dart';
 import 'package:flutter_planbook/settings/task/view/settings_task_note_rule_tile.dart';
+import 'package:flutter_planbook/settings/task/view/settings_task_reminder_tile.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_api/planbook_api.dart';
+import 'package:planbook_notification/planbook_notification.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 @RoutePage()
@@ -48,6 +50,8 @@ class _SettingsTaskPage extends StatelessWidget {
       ),
       body: ListView(
         children: [
+          if (AlarmNotificationService.instance.requiresOptIn)
+            const SettingsTaskReminderTile(),
           SettingsRow(
             onPressed: () {
               final isPlayingCompletedSound = context

@@ -38,6 +38,8 @@
   "openSettings": "Apri Impostazioni",
   "taskReminderChannelName": "Promemoria attività",
   "taskReminderChannelDescription": "Promemoria prima dell'inizio dell'attività",
+  "enableTaskReminders": "Attiva i promemoria delle attività",
+  "taskReminderWakeupNotice": "Se attivi i promemoria delle attività, Android può avviare brevemente Planbook all’ora del promemoria, dopo il riavvio del dispositivo o dopo un aggiornamento dell’app. In questo modo Planbook può mostrare o ripristinare i promemoria che hai impostato. Puoi disattivare la funzione in Impostazioni > Attività per annullare i promemoria in sospeso su questo dispositivo.",
   "iKnow": "Ho capito",
   "unlockPro": "Sblocca tutte le funzionalità premium.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

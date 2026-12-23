@@ -1,6 +1,7 @@
 Neu in dieser Version:
 • Neue Wochenansicht mit Zeitblöcken
-• Aufgaben schnell hinzufügen.
+• Verbesserte Veröffentlichung und Anzeige von Notizen mit Bildern
+• Aufgaben schnell hinzufügen
 Letzte Updates:
 • Neues Tagebuch zum Umblättern
 • Neues Widget für die Wochenansicht

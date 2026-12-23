@@ -38,6 +38,8 @@
   "openSettings": "Abrir ajustes",
   "taskReminderChannelName": "Recordatorio de tarea",
   "taskReminderChannelDescription": "Recordatorios antes de que inicie la tarea",
+  "enableTaskReminders": "Activar recordatorios de tareas",
+  "taskReminderWakeupNotice": "Si activas los recordatorios de tareas, Android puede iniciar Planbook brevemente a la hora del recordatorio, después de reiniciar el dispositivo o después de actualizar la aplicación. Así Planbook puede mostrar o restaurar los recordatorios que hayas configurado. Puedes desactivar esta función en Ajustes > Tareas para cancelar los recordatorios pendientes en este dispositivo.",
   "iKnow": "Entendido",
   "unlockPro": "Desbloquea todas las funciones premium.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

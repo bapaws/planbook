@@ -1,6 +1,7 @@
 Novità:
 • Nuova vista settimanale a blocchi orari
-• Crea rapidamente nuove attività.
+• Miglioramenti alla pubblicazione e alla visualizzazione delle note con immagini
+• Crea rapidamente nuove attività
 Aggiornamenti recenti:
 • Nuovo diario da sfogliare
 • Nuovo widget della vista settimanale

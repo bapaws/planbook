@@ -86,6 +86,14 @@ class _PrivacyConsentPageState extends State<PrivacyConsentPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        Text(
+                          l10n.taskReminderWakeupNotice,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         _buildAgreementText(context),
                       ],
                     ),

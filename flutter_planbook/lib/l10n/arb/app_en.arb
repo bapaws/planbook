@@ -38,6 +38,8 @@
   "openSettings": "Open Settings",
   "taskReminderChannelName": "Task Reminder",
   "taskReminderChannelDescription": "Reminders before task start",
+  "enableTaskReminders": "Enable Task Reminders",
+  "taskReminderWakeupNotice": "After you enable task reminders, Android may briefly wake Planbook when a reminder is due, after the device restarts, or after the app updates. This lets Planbook deliver or restore reminders you have set. You can turn this off in Settings > Task to cancel pending reminders on this device.",
   "iKnow": "I Know",
   "unlockPro": "Unlock all premium features.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

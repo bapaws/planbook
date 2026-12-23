@@ -1,0 +1,8 @@
+Nouveautés :
+• Nouvelle vue hebdomadaire par blocs horaires
+• Publication et affichage améliorés des notes avec images
+• Ajoutez rapidement des tâches
+Mises à jour récentes :
+• Nouveau journal à pages à feuilleter
+• Nouveau widget de vue semaine
+• Nouveau widget Blocs horaires

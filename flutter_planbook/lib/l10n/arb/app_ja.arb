@@ -38,6 +38,8 @@
   "openSettings": "設定を開く",
   "taskReminderChannelName": "タスク通知",
   "taskReminderChannelDescription": "タスク開始前のリマインダー",
+  "enableTaskReminders": "タスクのリマインダーを有効にする",
+  "taskReminderWakeupNotice": "タスクのリマインダーを有効にすると、通知時刻の到来時、端末の再起動後、またはアプリの更新後に、Android が Planbook を短時間起動することがあります。設定済みのリマインダーを通知または復元するためです。「設定 > タスク」で無効にすると、この端末で通知前のリマインダーが取り消されます。",
   "iKnow": "わかりました",
   "unlockPro": "すべてのプレミアム機能を解放。",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

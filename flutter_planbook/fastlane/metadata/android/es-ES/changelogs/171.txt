@@ -1,0 +1,8 @@
+Novedades:
+• Nueva vista semanal de bloques de tiempo
+• Mejoras en la publicación y visualización de notas con imágenes
+• Crea tareas rápidamente
+Actualizaciones recientes:
+• Nuevo diario con páginas para pasar
+• Nuevo widget de vista semanal
+• Nuevo widget de bloques horarios

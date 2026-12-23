@@ -38,6 +38,8 @@
   "openSettings": "Abrir Definições",
   "taskReminderChannelName": "Lembrete de Tarefa",
   "taskReminderChannelDescription": "Lembretes antes do início da tarefa",
+  "enableTaskReminders": "Ativar lembretes de tarefas",
+  "taskReminderWakeupNotice": "Se ativar os lembretes de tarefas, o Android poderá iniciar brevemente o Planbook à hora do lembrete, após reiniciar o dispositivo ou após atualizar a aplicação. Isto permite apresentar ou restaurar os lembretes que configurou. Pode desativar esta função em Definições > Tarefas para cancelar os lembretes pendentes neste dispositivo.",
   "iKnow": "Entendi",
   "unlockPro": "Desbloqueie todas as funcionalidades premium.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

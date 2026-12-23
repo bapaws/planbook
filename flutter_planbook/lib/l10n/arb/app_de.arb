@@ -38,6 +38,8 @@
   "openSettings": "Einstellungen öffnen",
   "taskReminderChannelName": "Aufgabenerinnerung",
   "taskReminderChannelDescription": "Erinnerungen vor Aufgabenbeginn",
+  "enableTaskReminders": "Aufgabenerinnerungen aktivieren",
+  "taskReminderWakeupNotice": "Wenn Sie Aufgabenerinnerungen aktivieren, kann Android Planbook kurz starten, sobald eine Erinnerung fällig ist, nach einem Geräteneustart oder nach einem App-Update. Dadurch kann Planbook Ihre eingerichteten Erinnerungen anzeigen oder wiederherstellen. Unter Einstellungen > Aufgaben können Sie die Funktion ausschalten und ausstehende Erinnerungen auf diesem Gerät abbrechen.",
   "iKnow": "Verstanden",
   "unlockPro": "Alle Premium-Funktionen freischalten.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",

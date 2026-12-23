@@ -21,6 +21,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["taskReminderReceiversEnabled"] = true
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.bapaws.planbook"
         // You can update the following values to match your application needs.
@@ -35,6 +36,7 @@ android {
     productFlavors {
         create("cloud") {
             dimension = "channel"
+            manifestPlaceholders["taskReminderReceiversEnabled"] = false
             // cloud 渠道保留 REQUEST_INSTALL_PACKAGES（自更新安装），不在此处声明，由 install_plugin 合并
         }
         create("play") {
@@ -42,6 +44,7 @@ android {
         }
         create("cnstore") {
             dimension = "channel"
+            manifestPlaceholders["taskReminderReceiversEnabled"] = false
         }
     }
 

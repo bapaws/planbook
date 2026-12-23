@@ -44,6 +44,8 @@ class AlarmNotificationService implements TaskAlarmScheduler {
 
   bool _initialized = false;
   bool _useSystemAlarm = false;
+  bool _requiresOptIn = false;
+  bool _clearedWhileDisabled = false;
   bool _refreshAndroidAtStartup = true;
   Future<void>? _initializing;
   Future<AlarmReservationReconciler>? _reconciler;
@@ -63,14 +65,46 @@ class AlarmNotificationService implements TaskAlarmScheduler {
     required Future<Task?> Function(String) loadTask,
     required String? Function() account,
     bool useSystemAlarm = false,
+    bool requireOptIn = false,
   }) {
     _loadTasks = loadTasks;
     _loadTask = loadTask;
     _account = account;
     _useSystemAlarm = useSystemAlarm;
+    _requiresOptIn = requireOptIn;
   }
 
   bool get _supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  bool get requiresOptIn => _requiresOptIn;
+
+  Future<bool> areRemindersEnabled() async =>
+      !_requiresOptIn ||
+      (await _taskAlarmChannel.invokeMethod<bool>('areTaskRemindersEnabled') ??
+          false);
+
+  Future<bool> setRemindersEnabled({required bool enabled}) async {
+    if (!_requiresOptIn) return true;
+    await _enqueue('reminder-consent', () async {
+      if (enabled && !await areRemindersEnabled()) {
+        // 先清理升级前或上次关闭时遗留的系统预约，再打开接收器。
+        await _clearDisabledReminders();
+      }
+      await _taskAlarmChannel.invokeMethod<void>(
+        'setTaskRemindersEnabled',
+        enabled,
+      );
+      _clearedWhileDisabled = false;
+      await _performAll(_account?.call());
+    });
+    return await areRemindersEnabled() == enabled;
+  }
+
+  Future<void> _clearDisabledReminders() async {
+    if (_clearedWhileDisabled) return;
+    await _plugin.cancelAllPendingNotifications();
+    _clearedWhileDisabled = true;
+  }
 
   /// 设置通知渠道的本地化名称与描述（应在进入主页等有 l10n 的时机调用）。
   void setChannelStrings({String? name, String? description}) {
@@ -230,6 +264,10 @@ class AlarmNotificationService implements TaskAlarmScheduler {
   }
 
   Future<void> _performAll(String? account, {String? excludedTaskId}) async {
+    if (!await areRemindersEnabled()) {
+      await _clearDisabledReminders();
+      return;
+    }
     _validate(account);
     final tasks = await _loadTasks!();
     _validate(account);
@@ -335,6 +373,7 @@ class AlarmNotificationService implements TaskAlarmScheduler {
   }) => _enqueue(
     jsonEncode([account, taskId]),
     () async {
+      if (!await areRemindersEnabled()) return;
       _validate(account);
       final reconciler = await _getReconciler();
       if (await reconciler.needsMigration()) {
@@ -358,6 +397,9 @@ class AlarmNotificationService implements TaskAlarmScheduler {
   );
 
   Future<void> _scheduleOne(int id, AlarmPlan plan) async {
+    if (_requiresOptIn && !await areRemindersEnabled()) {
+      throw StateError('任务提醒已关闭，停止预约');
+    }
     final date = DateTime.fromMillisecondsSinceEpoch(plan.at, isUtc: true);
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -394,6 +436,11 @@ class AlarmNotificationService implements TaskAlarmScheduler {
       } on MissingPluginException {
         // 独立引擎没有应用的原生入口时，保留插件登记的闹钟。
       }
+    }
+    // 桌面小组件可能从独立引擎调度，撤回同时关闭开关时刚提交的预约。
+    if (_requiresOptIn && !await areRemindersEnabled()) {
+      await _plugin.cancel(id);
+      throw StateError('任务提醒已关闭，撤回预约');
     }
   }
 }

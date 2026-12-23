@@ -6,6 +6,7 @@ import 'package:flutter_planbook/core/view/app_scaffold.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
 import 'package:flutter_planbook/settings/about/cubit/about_cubit.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:planbook_notification/planbook_notification.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 @RoutePage()
@@ -88,9 +89,7 @@ class _AboutPage extends StatelessWidget {
                           color: theme.disabledColor,
                         ),
                       ),
-                      onPressed: () {
-                        launchUrlString(l10n.privacyAgreementUrl);
-                      },
+                      onPressed: () => _showPrivacy(context),
                     ),
                     const Text('  |  '),
                     CupertinoButton(
@@ -115,5 +114,30 @@ class _AboutPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _showPrivacy(BuildContext context) async {
+    final l10n = context.l10n;
+    if (AlarmNotificationService.instance.requiresOptIn) {
+      final openPolicy = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (dialogContext) => CupertinoAlertDialog(
+          title: Text(l10n.taskReminderChannelName),
+          content: Text(l10n.taskReminderWakeupNotice),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.close),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.privacyPolicy),
+            ),
+          ],
+        ),
+      );
+      if (openPolicy != true) return;
+    }
+    await launchUrlString(l10n.privacyAgreementUrl);
   }
 }

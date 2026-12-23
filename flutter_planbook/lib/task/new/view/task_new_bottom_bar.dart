@@ -1,5 +1,4 @@
 import 'package:animate_do/animate_do.dart';
-import 'package:app_settings/app_settings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -7,11 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_planbook/app/app_router.dart';
 import 'package:flutter_planbook/core/model/task_priority_x.dart';
 import 'package:flutter_planbook/l10n/l10n.dart';
+import 'package:flutter_planbook/task/alarm/view/task_reminder_settings.dart';
 import 'package:flutter_planbook/task/duration/model/task_duration_entity.dart';
 import 'package:flutter_planbook/task/new/cubit/task_new_cubit.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:planbook_core/planbook_core.dart';
-import 'package:planbook_notification/planbook_notification.dart';
 import 'package:planbook_repository/planbook_repository.dart';
 
 class TaskNewBottomBar extends StatelessWidget {
@@ -204,15 +203,11 @@ class TaskNewBottomBar extends StatelessWidget {
                         if (cubit.state.startAt == null) {
                           return;
                         }
-                        final granted = await AlarmNotificationService.instance
-                            .requestPermissionIfNeeded();
-                        if (!context.mounted) return;
-                        if (granted == false) {
-                          await _showNotificationPermissionDeniedDialog(
-                            context,
-                          );
-                          return;
-                        }
+                        final enabled = await setTaskRemindersEnabled(
+                          context,
+                          enabled: true,
+                        );
+                        if (!enabled || !context.mounted) return;
                         final alarms = await context.router.push(
                           TaskAlarmRoute(
                             initialAlarms: cubit.state.alarms,
@@ -256,34 +251,6 @@ class TaskNewBottomBar extends StatelessWidget {
           ].animate(interval: 50.ms).fade(duration: 250.ms),
         );
       },
-    );
-  }
-
-  Future<void> _showNotificationPermissionDeniedDialog(
-    BuildContext context,
-  ) async {
-    final l10n = context.l10n;
-    await showCupertinoDialog<void>(
-      context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
-        content: Text(l10n.notificationPermissionDeniedHint),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.iKnow),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              AppSettings.openAppSettings(
-                type: AppSettingsType.notification,
-              );
-            },
-            child: Text(l10n.openSettings),
-          ),
-        ],
-      ),
     );
   }
 }

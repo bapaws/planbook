@@ -38,6 +38,8 @@
   "openSettings": "前往設定",
   "taskReminderChannelName": "任務提醒",
   "taskReminderChannelDescription": "任務開始前的提醒",
+  "enableTaskReminders": "開啟任務提醒",
+  "taskReminderWakeupNotice": "您主動開啟任務提醒後，Android 可能在提醒時間到達、裝置重新啟動或應用程式更新後短暫喚醒計劃本（背景自動啟動），用於發送或恢復您已設定的任務提醒。您可以在「設定 > 任務」中關閉此功能，取消這部裝置上尚未發出的提醒。",
   "iKnow": "我知道了",
   "unlockPro": "解鎖所有進階功能。",
   "timeBlockDemoBannerTitle": "這些是演示資料，升級 PRO 解鎖全部高級功能",

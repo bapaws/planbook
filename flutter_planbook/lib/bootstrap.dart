@@ -268,12 +268,16 @@ Future<Widget> _initApp() async {
     loadTask: tasksRepository.getTaskForAlarm,
     account: () => tasksRepository.userId,
     useSystemAlarm: AppChannel.isAndroidChina,
+    requireOptIn: Platform.isAndroid && AppChannel.isAndroidChina,
   );
 
   await UsersRepository.initialize(
     db: db,
     sp: sp,
   );
+  if (alarmNotificationService.requiresOptIn) {
+    unawaited(alarmNotificationService.reconcileAll());
+  }
 
   final settingsRepository = SettingsRepository(sp: sp);
 

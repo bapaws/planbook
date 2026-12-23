@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.bapaws.planbook.registerTaskAlarmClockChannel
 import com.bapaws.planbook_widget.WidgetActionDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,12 @@ class WidgetClickReceiver : BroadcastReceiver() {
                             context.applicationContext,
                             taskId,
                             occurrenceAt,
-                        )
+                        ) { engine ->
+                            registerTaskAlarmClockChannel(
+                                context.applicationContext,
+                                engine.dartExecutor.binaryMessenger,
+                            )
+                        }
 
                         // 4. 清除 pending，再次刷新让 widget 读到权威 DB 状态。
                         WidgetSettings.clearPendingCompletion(context, taskId)

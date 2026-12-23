@@ -39,8 +39,9 @@ object WidgetActionDispatcher {
         taskId: String,
         occurrenceAt: String? = null,
         timeoutMs: Long = 30000L,
+        configureHeadlessEngine: (FlutterEngine) -> Unit = {},
     ): Boolean {
-        val channel = obtainChannel(context, timeoutMs) ?: run {
+        val channel = obtainChannel(context, timeoutMs, configureHeadlessEngine) ?: run {
             Log.w(TAG, "completeTask: channel not ready within ${timeoutMs}ms")
             return false
         }
@@ -57,10 +58,11 @@ object WidgetActionDispatcher {
     private suspend fun obtainChannel(
         context: Context,
         timeoutMs: Long,
+        configureHeadlessEngine: (FlutterEngine) -> Unit,
     ): MethodChannel? {
         val cached = FlutterEngineCache.getInstance().get(ENGINE_CACHE_KEY)
         if (cached == null) {
-            ensureHeadlessEngine(context.applicationContext)
+            ensureHeadlessEngine(context.applicationContext, configureHeadlessEngine)
         }
         return EngineReadyTracker.awaitChannel(timeoutMs)
     }
@@ -69,7 +71,10 @@ object WidgetActionDispatcher {
      * 主 App 进程未启动时拉起一个 headless engine 跑 Dart `main()`。
      * Plugin attach、Dart bootstrap 完成后，[EngineReadyTracker.markReady] 会被触发。
      */
-    private fun ensureHeadlessEngine(appContext: Context) {
+    private fun ensureHeadlessEngine(
+        appContext: Context,
+        configureHeadlessEngine: (FlutterEngine) -> Unit,
+    ) {
         // 必须切到主线程创建 engine（FlutterEngine 内部访问 main looper）
         runOnMainBlocking {
             if (FlutterEngineCache.getInstance().get(ENGINE_CACHE_KEY) != null) return@runOnMainBlocking
@@ -81,6 +86,7 @@ object WidgetActionDispatcher {
             loader.ensureInitializationComplete(appContext, null)
 
             val engine = FlutterEngine(appContext)
+            configureHeadlessEngine(engine)
             val entrypoint = DartExecutor.DartEntrypoint(
                 loader.findAppBundlePath(),
                 "main",

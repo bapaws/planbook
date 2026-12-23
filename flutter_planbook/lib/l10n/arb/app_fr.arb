@@ -38,6 +38,8 @@
   "openSettings": "Ouvrir les réglages",
   "taskReminderChannelName": "Rappel de tâche",
   "taskReminderChannelDescription": "Rappels avant le début d'une tâche",
+  "enableTaskReminders": "Activer les rappels de tâches",
+  "taskReminderWakeupNotice": "Si vous activez les rappels de tâches, Android peut lancer brièvement Planbook à l’heure d’un rappel, après un redémarrage de l’appareil ou après une mise à jour de l’application. Planbook peut ainsi afficher ou rétablir les rappels que vous avez programmés. Vous pouvez désactiver cette fonction dans Réglages > Tâches pour annuler les rappels en attente sur cet appareil.",
   "iKnow": "Je sais",
   "unlockPro": "Débloquez toutes les fonctionnalités premium.",
   "timeBlockDemoBannerTitle": "These are demo data. Upgrade to PRO to unlock all premium features.",
